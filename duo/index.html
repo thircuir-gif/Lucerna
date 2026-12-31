@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucerna Duo · Porcelain table lamps</title>
+<style>html,body,#studio{height:100%;margin:0;overflow:hidden;background:#faf9f5}#error{font:16px system-ui;padding:3em}</style></head>
+<body><div id="studio"></div><div id="error" hidden role="alert"></div>
+<template id="t-lamp"><style>
+:host{--bg:light-dark(#f4f1ea,#161412);--panel:light-dark(#fbf9f5,#1d1a17);--ink:light-dark(#231e18,#efe8dc);--mute:light-dark(#6d6457,#a89c8b);--line:light-dark(#e1d9cb,#383129);--soft:light-dark(#efe9dd,#28231d);--acc:light-dark(#a8501c,#f0a95a);--on:light-dark(#fff,#231708);--glow:light-dark(#f3c98b,#8a5a26);--good:light-dark(#e4efe6,#1f3127);--goodl:light-dark(#3f8161,#6fbd95);--amber:#d49a2a}
+
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+:host{display:block;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:372px minmax(0,1fr);height:100%}
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100%;overflow:hidden}
+.brand{display:flex;align-items:center;gap:9px;padding:14px 16px 10px}.brand svg{width:26px;flex:none}.brand b{font-size:18px;letter-spacing:-.01em}
+.brand input{flex:1;border:1px solid transparent;background:none;border-radius:6px;padding:5px 7px;font-weight:500;color:var(--mute)}.brand input:hover,.brand input:focus{border-color:var(--line);color:var(--ink)}
+.tabs{display:grid;grid-template-columns:repeat(7,auto);margin:0 12px;padding:3px;background:var(--soft);border-radius:9px}.tabs button{border:0;background:none;padding:8px 2px;border-radius:7px;font-weight:600;font-size:13px;color:var(--mute)}.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink)}
+.scroll{overflow-y:auto;flex:1;padding:6px 16px 28px}h3{font-size:14px;font-weight:700;margin:20px 0 8px}h3 small{font-weight:500;color:var(--mute);margin-left:6px}
+.grp{font-size:13px;color:var(--mute);margin:10px 0 5px}.chips,.btns{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 11px;font-size:13px}.chip:hover,.btn:hover{border-color:var(--acc)}.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.row{display:grid;grid-template-columns:112px minmax(0,1fr) 72px;align-items:center;gap:8px;margin:5px 0}.row.pick{grid-template-columns:112px minmax(0,1fr)}.row label{font-size:13px}.row output{font-variant-numeric:tabular-nums;text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:none;cursor:pointer}input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--panel);border:2px solid var(--acc);margin-top:-6px}input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--panel);border:2px solid var(--acc)}
+select{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 7px}
+.btn{border:1px solid var(--line);background:none;border-radius:8px;padding:8px 12px;font-weight:600;display:inline-block;cursor:pointer}.btn.p{background:var(--acc);border-color:var(--acc);color:var(--on)}.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:13px;color:var(--mute);margin:7px 0}.warn,.ok{font-size:13px;padding:8px 10px;border-radius:7px;margin:8px 0}.warn{background:color-mix(in srgb,var(--amber) 20%,transparent)}.ok{background:var(--good)}.check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13.5px;cursor:pointer}.check input{accent-color:var(--acc);width:16px;height:16px}
+#prof{width:100%;height:220px;display:block;background:var(--soft);border-radius:8px;touch-action:none;cursor:ew-resize}
+#lib div{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}#lib span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lib button,.lnk{border:0;background:none;color:var(--acc);font-weight:600;padding:6px}
+.sp{border-bottom:1px solid var(--line);padding:3px 0}.sp .del{float:right;color:var(--mute);font-weight:500}
+#sixGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.vcard{padding:0;border:0;border-radius:9px;overflow:hidden;background:#0d0b09;color:#efe8dc;text-align:left}.vcard img{display:block;width:100%;aspect-ratio:5/6;object-fit:cover}.vcard .cap{display:block;padding:6px 9px;font-size:13px}.ph{aspect-ratio:5/6;display:grid;place-items:center;background:#0d0b09;color:#a89c8b;border-radius:9px;font-size:13px}
+#fixDraw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0}#fixDraw svg{width:620px;height:auto;display:block}ol{padding-left:19px;margin:8px 0}li{margin:6px 0;font-size:13.5px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px}
+.stage{position:relative;background:#0d0b09;overflow:hidden}#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:14px;top:12px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;pointer-events:none}.hud>*{pointer-events:auto}.glassy{background:rgba(24,20,16,.76);color:#efe8dc;border-radius:9px;backdrop-filter:blur(6px)}
+.modes{display:flex;flex-wrap:wrap;padding:3px;gap:2px}.modes button{border:0;background:none;color:#cfc4b3;padding:8px 12px;border-radius:7px;font-weight:600;font-size:13px}.modes button[aria-pressed=true]{background:#f4ebdc;color:#231e18}
+#dims{padding:9px 13px;font-size:13px;line-height:1.5;text-align:right;font-variant-numeric:tabular-nums}#dims b{color:#fff}
+.foot{position:absolute;left:14px;bottom:14px;right:14px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;pointer-events:none}.foot>*{pointer-events:auto;padding:9px 13px;font-size:13px}#dim{display:flex;gap:16px;flex-wrap:wrap}#dim label{display:flex;gap:8px;align-items:center}#dim input{width:120px}#alert{background:#8c3a1c;color:#fff;border-radius:9px}
+:host{color-scheme:light;--bg:#faf9f5;--ink:#232b26;--mute:#667169;--panel:#faf9f5;--acc:#245949;--on:white;--soft:#eeeee8;--line:#dadfd6;--good:#e4efe6;--goodl:#40715e;--serif:Georgia,'Times New Roman',serif;font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.mast,.actions,.pair{display:flex;align-items:center;gap:6px}
+.mast{height:70px;gap:28px;border-bottom:1px solid var(--line);padding:0 24px;background:var(--panel)}
+.word{font:31px var(--serif);letter-spacing:-1.5px;white-space:nowrap}
+.word i{color:var(--acc)}
+.actions{margin-left:auto}
+.btn,.chip,.tabs button,.pair button,.modes button{font-size:13px;font-weight:500;transition:background-color .15s,color .15s}
+.btn:not(.p):hover,.chip:not([aria-pressed=true]):hover,.pair button:not([aria-pressed=true]):hover,.modes button:not([aria-pressed=true]):hover,.tabs button:not([aria-selected=true]):hover{background:var(--soft);color:var(--ink)}
+.actions .btn{height:35px;border-radius:7px}
+#undo,#redo{font:21px/1 system-ui;padding:0;width:36px}
+.pair,.modes{background:#edeee8;padding:3px;gap:2px;border-radius:9px}
+.pair button,.modes button{color:var(--mute);border:0;padding:8px 13px;background:none;border-radius:7px;white-space:nowrap}
+.pair button[aria-pressed=true],.modes button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--acc);color:white;border-color:var(--acc)}
+.app{grid-template-columns:360px minmax(0,1fr);min-height:0}
+.brand{display:block;padding:21px 22px 15px}
+.brand label,.grp,#finish{color:var(--mute);font-size:10px;letter-spacing:1.6px;font-weight:600;text-transform:uppercase}
+.brand input{display:block;margin:3px -6px 0;padding:0 5px;font:29px/1.18 var(--serif);letter-spacing:-.8px;width:100%;color:var(--ink)}
+.tabs{background:none;border-radius:0;padding:0;grid-template-columns:repeat(3,1fr);margin:0 20px;gap:0;border-bottom:1px solid var(--line)}
+.tabs.single{grid-template-columns:repeat(2,1fr)}
+.tabs button,.tabs button[aria-selected=true]{font-weight:500;font-size:15px;border-radius:0;box-shadow:none;border:0;border-bottom:2px solid transparent;color:var(--mute);background:none}
+.tabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc);font-weight:600}
+.tabs.sub{grid-template-columns:repeat(5,auto)}
+.tabs.sub button{font-size:12px;padding:11px 3px 9px}
+.scroll{padding:0 21px 32px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior:contain}
+h3{margin:21px 0 11px;font-size:14px;font-weight:600}h3 small{font-size:11px}
+.grp{margin-top:15px;letter-spacing:1.1px}
+.profiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.profiles .chips{display:contents}
+.chip{padding:6px 10px;border-radius:7px;font-size:12px}
+.profiles .chip{display:grid;padding:8px 2px 6px;justify-items:center;gap:4px;font-size:11px}
+.profiles svg{width:44px;height:32px;fill:#d8dfd7;stroke:#425a50;stroke-width:1.6;stroke-linejoin:round}
+.profiles .chip[aria-pressed=true] svg{fill:#bdd2c9;stroke:#fff}
+.retain{font-size:12px;display:flex;align-items:center;margin:13px 0 0;gap:5px;color:var(--mute)}
+input[type=checkbox]{accent-color:var(--acc)}
+#resetCurve{float:right;font-size:12px;padding:2px}
+.row{grid-template-columns:96px minmax(0,1fr) 62px;gap:7px;margin:7px 0}
+.row.pick{grid-template-columns:96px minmax(0,1fr)}.row label,.row output{font-size:12px}
+.row output{color:var(--acc);font-weight:500}
+input[type=range]::-webkit-slider-runnable-track{height:3px}
+.stage{background:#c2c9c1}
+.glassy{background:rgba(250,249,245,.92);color:var(--ink);box-shadow:0 1px 5px #14231c0b;border:1px solid #ffffff70;border-radius:10px}
+.hud{left:22px;top:21px;right:22px}
+.readout{position:absolute;bottom:20px;right:22px;text-align:right;pointer-events:none}
+#finish{color:#35493e;margin:0 0 6px}.night #finish{color:#e6e7de}
+#dims{font-size:12px;text-align:right;line-height:1.6}
+#dims b{color:var(--acc)}
+.foot{right:230px;bottom:20px;left:22px}
+#legend{color:var(--ink);max-width:420px}
+#dim{max-width:100%;flex-wrap:wrap}#dim label{color:var(--ink)}#dim #snap{color:var(--acc)!important}
+#msg:empty{display:none}#msg:not(:empty){background:#6a3c24;border-radius:8px}
+@media(max-width:1000px){.app{grid-template-columns:327px minmax(0,1fr)}.hud{left:12px;top:12px;right:12px}.hud button{padding:7px 8px;font-size:12px}.scroll{padding-inline:15px}.readout{bottom:12px;right:12px}.foot{bottom:12px;left:12px;right:192px}}
+@media(max-width:810px){
+.mast{height:54px;padding:0 12px;gap:12px}.word{font-size:25px}
+.app{display:flex;flex-direction:column}
+.stage{order:-1;flex:0 0 47%;min-height:150px}
+.side{flex:1;min-height:0;border:0}
+.brand{display:flex;align-items:baseline;padding:7px 15px 0}
+.brand input{font-size:21px;margin-top:0}.brand label{white-space:nowrap}
+.tabs{margin:0 12px}.tabs button{font-size:14px;padding:5px 0}.tabs.sub button{padding:6px 0;font-size:11px}
+.hud{top:7px;left:7px;right:7px;gap:4px}.hud button{font-size:11px;padding:5px 6px}
+.readout{right:7px;bottom:7px}#dims{font-size:10px;padding:5px 7px;line-height:1.4}
+#finish,#costLine,#costHost{display:none}
+.foot{bottom:7px;left:7px;right:155px}.foot>*{padding:5px;font-size:10px}
+#dim{gap:3px}#dim label{font-size:11px;gap:3px}#dim input{height:16px;width:68px}
+h3{margin:14px 0 8px}.btn,.chip{font-size:12px}
+}
+@media(max-width:560px){
+.mast{display:grid;grid-template-columns:1fr auto;height:auto;gap:5px;padding:6px 10px}
+.actions .btn{padding:4px 9px;height:29px}#undo,#redo{width:28px;font-size:18px}
+#construction{grid-area:2/1/3/3}#construction button{flex:1;padding:6px}
+.hud button{font-size:10px;padding:5px 4px}.hud{gap:2px}.modes,.pair{gap:0;padding:2px}
+#legend{line-height:1.2}#dims{max-width:132px}
+}
+@media(max-height:560px) and (orientation:landscape){.app{display:grid;grid-template-columns:280px 1fr}.mast{height:46px}.stage{order:1}.brand{padding-top:1px}.readout{bottom:4px}.profiles svg{width:36px}.profiles .chip{font-size:10px}}
+</style>
+</style>
+<header class="mast">
+  <div class="word">Lucerna <i>Duo</i></div>
+  <div class="pair" id="construction" role="group" aria-label="Table lamp construction">
+    <button data-v="one">One piece</button><button data-v="two">Two pieces</button>
+  </div>
+  <div class="actions">
+    <button class="btn" id="undo" title="Undo" aria-label="Undo" disabled>↶</button>
+    <button class="btn" id="redo" title="Redo" aria-label="Redo" disabled>↷</button>
+    <button class="btn" id="quickSave">Save</button>
+    <button class="btn p" id="download">Export</button>
+  </div>
+</header>
+<div class="app"><aside class="side">
+<div class="brand"><label for="name">Table lamp</label><input id="name" aria-label="Name of this lamp" maxlength="96"></div>
+<div class="tabs" role="tablist">
+  <button role="tab" data-tab="form" aria-selected="false">Shade</button>
+  <button role="tab" data-tab="base" aria-selected="true">Base</button>
+  <button role="tab" data-tab="fix" aria-selected="false">Assembly</button>
+</div>
+<div class="tabs sub" role="tablist" aria-label="Tools">
+  <button role="tab" data-tab="skin">Surface</button><button role="tab" data-tab="hand">Carve</button>
+  <button role="tab" data-tab="light">Light</button><button role="tab" data-tab="mold">Mold</button>
+  <button role="tab" data-tab="out">Files</button>
+</div>
+<div class="scroll">
+<section class="pane" id="pane-base">
+  <div id="baseOn">
+    <h3>Base profile</h3>
+    <div class="profiles"><div class="chips" id="bases"></div><div class="chips" id="bases2"></div></div>
+    <label class="check retain"><input type="checkbox" id="retain">Keep this base when switching shades</label>
+    <h3>Proportions <small>fired size</small></h3>
+    <div id="s-base"></div>
+    <h3>Contour <button class="lnk" id="resetCurve">Reset</button></h3>
+    <div id="s-curve"></div>
+    <h3>Outline &amp; surface</h3>
+    <div class="row pick"><label for="bSec">Outline</label><select id="bSec"></select></div>
+    <div class="row pick"><label for="bT">Relief</label><select id="bT"></select></div>
+    <div id="s-baseT"></div>
+  </div>
+</section>
+<section class="pane" id="pane-form" hidden>
+<h3>Shade model</h3>
+<div id="presets"></div>
+<h3>Ideas</h3><div class="btns"><button class="btn p" id="rand">Surprise me</button><button class="btn" id="six">Six ideas</button></div><div id="sixGrid"></div>
+<h3>Shade form<small>tap again to vary</small></h3><div class="chips" id="bodies"></div><div id="bodyOn"><p class="note" id="bodyMsg"></p><div id="s-fam"></div><div id="s-dir"></div></div><h3>Fired size</h3><div id="s-size"></div><div data-k="floor"><div id="s-stem"></div></div>
+<div data-turned><h3>Silhouette<small>drag the dots</small></h3><canvas id="prof" aria-label="Silhouette: drag the dots left or right"></canvas></div><div id="s-ends" style="margin-top:8px"></div><div id="s-jar"></div>
+<div data-turned><h3>Cross-section<small>seen from above</small></h3><div class="row pick"><label for="secB">Top</label><select id="secB"></select></div><div class="row pick"><label for="secA">Foot</label><select id="secA"></select></div></div><div id="s-sec"></div>
+<h3>Body</h3><div id="s-body"></div><h3>Break the symmetry</h3><div id="s-free"></div></section>
+<section class="pane" id="pane-skin" hidden><h3>Relief</h3><div class="chips" id="t1"></div><div><div class="grp">From Formcast</div><div class="chips" id="t1f"></div></div><div id="lay1"><div id="s-t1" style="margin-top:8px"></div></div><h3>Second relief<small>added on top</small></h3><div class="row pick"><label for="t2">Pattern</label><select id="t2"></select></div><div id="lay2"><div id="s-t2"></div></div><p class="note">Sizes are fired millimetres. Slip fills in behind fine relief, so its hollows glow brighter than its ridges.</p></section>
+<section class="pane" id="pane-light" hidden><h3>Light picture</h3><p class="note">A picture drawn in fine raised lines. It is quiet by day. When the lamp is on, the lines are thicker and stay darker. Level lines never catch in the mold.</p><div class="chips" id="pics"></div><div class="btns" style="margin-top:8px"><button class="btn" id="upload">Use your own picture</button></div><input type="file" id="file" accept="image/*" hidden><p class="note" id="picMsg"></p><div id="picOn"><div id="s-pic"></div></div>
+<h3>Porcelain wall</h3><div id="s-wallt"></div><h3>Bulb colour</h3><div class="chips" id="warm"></div><h3>Cut openings<small>optional</small></h3><div class="chips" id="ops"></div><div id="opOn"><div id="s-op" style="margin-top:8px"></div><p class="note">Marked on the print as shallow recesses. You cut them when the clay is leather hard.</p></div><p class="note">The glow is an estimate from wall thickness and distance to the bulb. Your porcelain decides the real one.</p></section>
+<section class="pane" id="pane-hand" hidden><h3>Work on one spot</h3><p class="note">Choose a tool, then click the lamp.</p><div class="chips" id="tools"></div><h3>Your spots</h3><div id="spots"></div></section>
+<section class="pane" id="pane-fix" hidden><div id="jointFix"><h3>Shade connection</h3><div class="chips" id="joint"></div><div id="jointMsg" aria-live="polite"></div><div id="s-joint"></div><h3>Socket mount</h3><div class="chips" id="hold"></div>
+<p class="note">The cable route is marked 13 mm above the foot. Check your hardware against a fired sample before making a series.</p></div>
+<div data-k="table floor hang"><h3>Opening at the bottom</h3><label class="check" data-k="hang"><input type="checkbox" id="c-openFull">Open skirt, the full width</label><div id="s-open"></div></div>
+<h3>Bulb</h3><div class="chips" id="bulbs"></div><div id="fitMsg"></div><p class="note">Typical bulb sizes. Measure the bulb you will use. LED only.</p>
+<div data-k="hang"><h3>Hole at the top</h3><div class="chips" id="cable"></div><p class="note">E27 holders clamp a shade in a 40 mm hole. 42 mm leaves a little play.</p></div>
+<label class="check"><input type="checkbox" id="c-openT">Open at the top</label><label class="check" data-k="wall"><input type="checkbox" id="c-openB">Open at the bottom</label>
+<div data-k="wall"><h3>Hanging system</h3><div id="fixWarn"></div><div id="fixDraw"></div><div id="s-flange"></div><ol><li>A folded steel plate screws to the wall box. It carries the bulb and hides behind the lamp.</li><li>The cable comes out of the wall through the plate. Nothing shows.</li><li>The flat back of the porcelain has two keyholes. They hook over two studs and drop 12 mm.</li><li>One slot is wider than the other, so small differences from firing do not matter.</li><li>Two silicone pads hold the lamp 3 mm off the wall. Warm air leaves through that gap.</li><li>To change the bulb, lift the lamp and take it off.</li></ol><p class="note">The plate fits screws 60 mm apart, as in Chinese 86 boxes and round European boxes. Have an electrician check the first one.</p></div></section>
+<section class="pane" id="pane-mold" hidden><h3>Clay</h3><div class="chips" id="clay"></div><div id="s-clay"></div><h3>Mold parts</h3><div class="chips" id="partsMode"></div><div id="moldMsg"></div><div id="s-mold"></div><label class="check"><input type="checkbox" id="c-marks">Ridges on the spare that show where to split</label><p class="note">The studio adds parts first. Only where a spot would still catch does it soften the shape.</p></section>
+<section class="pane" id="pane-out" hidden><h3>Save the files</h3><div class="chips" id="res"></div><label class="check"><input type="checkbox" id="x-mold">Mold parts, as STL</label><label class="check"><input type="checkbox" id="x-pic" checked>Pictures</label><div class="btns"><button class="btn p" id="export">Export zip</button></div><div id="exMsg"></div><p class="note">Includes the master STL files, settings and workshop notes. Two-piece lamps have separate shade and base masters.</p><h3 id="pc-h"></h3><div id="sl-print"></div><div id="costMsg"></div>
+<h3>My lamps</h3><div class="btns"><button class="btn" id="save">Save this lamp</button><label class="btn">Open a settings file<input type="file" id="load" accept=".json" hidden></label></div><p class="note" id="libMsg"></p><div id="lib"></div></section>
+</div></aside>
+<main class="stage"><canvas id="view" aria-label="The lamp in three dimensions"></canvas>
+<div class="hud">
+<div class="modes glassy"><button data-mode="day">Daylight</button><button data-mode="lit">Lit</button><button data-mode="thick">Thickness</button><button data-mode="parts">Mold lines</button><button data-mode="mold">Mold</button><button data-mode="back" hidden>Back</button></div>
+<div class="pair glassy" id="arrange"><button id="together">Together</button><button data-mode="apart">Apart</button></div>
+</div>
+<div class="readout"><div id="finish">Matte porcelain</div><div id="dims" class="glassy"></div></div>
+<div class="foot"><div id="dim" class="glassy"><label>Lamp<input type="range" id="power" min="0" max="1.6" step=".01" value="1"></label><label>Room<input type="range" id="room" min="0" max="1" step=".01" value=".2"></label><button class="lnk" id="snap" style="color:#f0b25e;padding:0">Save picture</button><span id="snapMsg"></span></div><div id="legend" class="glassy" hidden></div><div id="alert" hidden></div><div id="busy" class="glassy">Working…</div><div id="msg" style="color:#fff"></div></div></main></div>
+</template>
+<script src="vendor/three147.js"></script><script src="vendor/orbit147.js"></script><script src="vendor/room147.js"></script>
+<script src="vendor/fflate.js"></script>
+<script src="engine.js"></script>
+<script src="studio.js"></script>
+<script>
+try {
+  const root = document.querySelector('#studio').attachShadow({mode:'open'});
+  root.append(document.querySelector('#t-lamp').content.cloneNode(true));
+  startLamp(root, window.THREE);
+} catch (err) {
+  document.getElementById('studio').hidden = true;
+  const notice = document.getElementById('error');
+  notice.hidden = false;
+  notice.textContent = 'Lucerna Duo could not start. Check WebGL and reload. ' + err.message;
+  console.error(err);
+}
+</script>
+<script src="atelier.js"></script>
+</body></html>
