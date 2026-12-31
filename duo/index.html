@@ -107,7 +107,21 @@ h3{margin:14px 0 8px}.btn,.chip{font-size:12px}
 #legend{line-height:1.2}#dims{max-width:132px}
 }
 @media(max-height:560px) and (orientation:landscape){.app{display:grid;grid-template-columns:280px 1fr}.mast{height:46px}.stage{order:1}.brand{padding-top:1px}.readout{bottom:4px}.profiles svg{width:36px}.profiles .chip{font-size:10px}}
-</style>
+#powerMenu{color:var(--acc);background:var(--good);border:1px solid #cddfd1}
+#system{display:grid;grid-template-columns:1fr 1fr}
+#system button{font-size:13px}
+#fitMsg .kv{padding:8px 0 6px;font-variant-numeric:tabular-nums}
+#fitMsg .kv b{color:var(--acc);text-align:right;font-weight:500}
+#jointPlan svg{width:100%;max-height:225px;display:block;background:#f1f3ee;border-radius:9px}
+#pane-electric .note,#pane-fix .note{font-size:12px;line-height:1.5}
+#pane-electric details{border-block-start:1px solid var(--line);margin-top:12px;padding-top:12px}
+#pane-electric summary{cursor:pointer;color:var(--acc);font-weight:500}
+#dcLabel{display:block;font-weight:500;color:var(--acc);margin:10px 0}
+#ref{font-size:12px}
+.tabs.sub{grid-template-columns:repeat(6,auto)}
+@media(max-width:850px){#powerMenu{display:none}.tabs.sub button{font-size:11px;padding-inline:1px}.tabs.sub{margin-inline:10px}}
+@media(max-width:390px){.modes button{padding-inline:3px}}
+
 </style>
 <header class="mast">
   <div class="word">Lucerna <i>Duo</i></div>
@@ -115,6 +129,7 @@ h3{margin:14px 0 8px}.btn,.chip{font-size:12px}
     <button data-v="one">One piece</button><button data-v="two">Two pieces</button>
   </div>
   <div class="actions">
+    <button class="btn" id="powerMenu" title="Power and hardware">24 V DC</button>
     <button class="btn" id="undo" title="Undo" aria-label="Undo" disabled>↶</button>
     <button class="btn" id="redo" title="Redo" aria-label="Redo" disabled>↷</button>
     <button class="btn" id="quickSave">Save</button>
@@ -129,6 +144,7 @@ h3{margin:14px 0 8px}.btn,.chip{font-size:12px}
   <button role="tab" data-tab="fix" aria-selected="false">Assembly</button>
 </div>
 <div class="tabs sub" role="tablist" aria-label="Tools">
+  <button role="tab" data-tab="electric" aria-selected="false">Power</button>
   <button role="tab" data-tab="skin">Surface</button><button role="tab" data-tab="hand">Carve</button>
   <button role="tab" data-tab="light">Light</button><button role="tab" data-tab="mold">Mold</button>
   <button role="tab" data-tab="out">Files</button>
@@ -159,22 +175,48 @@ h3{margin:14px 0 8px}.btn,.chip{font-size:12px}
 <h3>Body</h3><div id="s-body"></div><h3>Break the symmetry</h3><div id="s-free"></div></section>
 <section class="pane" id="pane-skin" hidden><h3>Relief</h3><div class="chips" id="t1"></div><div><div class="grp">From Formcast</div><div class="chips" id="t1f"></div></div><div id="lay1"><div id="s-t1" style="margin-top:8px"></div></div><h3>Second relief<small>added on top</small></h3><div class="row pick"><label for="t2">Pattern</label><select id="t2"></select></div><div id="lay2"><div id="s-t2"></div></div><p class="note">Sizes are fired millimetres. Slip fills in behind fine relief, so its hollows glow brighter than its ridges.</p></section>
 <section class="pane" id="pane-light" hidden><h3>Light picture</h3><p class="note">A picture drawn in fine raised lines. It is quiet by day. When the lamp is on, the lines are thicker and stay darker. Level lines never catch in the mold.</p><div class="chips" id="pics"></div><div class="btns" style="margin-top:8px"><button class="btn" id="upload">Use your own picture</button></div><input type="file" id="file" accept="image/*" hidden><p class="note" id="picMsg"></p><div id="picOn"><div id="s-pic"></div></div>
-<h3>Porcelain wall</h3><div id="s-wallt"></div><h3>Bulb colour</h3><div class="chips" id="warm"></div><h3>Cut openings<small>optional</small></h3><div class="chips" id="ops"></div><div id="opOn"><div id="s-op" style="margin-top:8px"></div><p class="note">Marked on the print as shallow recesses. You cut them when the clay is leather hard.</p></div><p class="note">The glow is an estimate from wall thickness and distance to the bulb. Your porcelain decides the real one.</p></section>
+<h3>Porcelain wall</h3><div id="s-wallt"></div><h3>Light colour</h3><div class="chips" id="warm"></div><h3>Cut openings<small>optional</small></h3><div class="chips" id="ops"></div><div id="opOn"><div id="s-op" style="margin-top:8px"></div><p class="note">Marked on the print as shallow recesses. You cut them when the clay is leather hard.</p></div><p class="note">The glow is an estimate from wall thickness and distance to the bulb. Your porcelain decides the real one.</p></section>
 <section class="pane" id="pane-hand" hidden><h3>Work on one spot</h3><p class="note">Choose a tool, then click the lamp.</p><div class="chips" id="tools"></div><h3>Your spots</h3><div id="spots"></div></section>
-<section class="pane" id="pane-fix" hidden><div id="jointFix"><h3>Shade connection</h3><div class="chips" id="joint"></div><div id="jointMsg" aria-live="polite"></div><div id="s-joint"></div><h3>Socket mount</h3><div class="chips" id="hold"></div>
+<section class="pane" id="pane-fix" hidden><div id="jointFix"><h3>Shade connection</h3><div class="chips" id="joint"></div><div id="jointMsg" aria-live="polite"></div><div id="s-joint"></div>
+<button class="btn" id="useSeat" hidden>Use resting seat</button>
+<div id="jointPlan"></div>
+<p class="note">Gauge a fired pair. Check for rocking, chips and accidental release. Always lift by the base.</p>
+<div id="s-tolerance"></div>
+<div id="socketMount"><h3>Socket mount</h3><div class="chips" id="hold"></div></div>
 <p class="note">The cable route is marked 13 mm above the foot. Check your hardware against a fired sample before making a series.</p></div>
 <div data-k="table floor hang"><h3>Opening at the bottom</h3><label class="check" data-k="hang"><input type="checkbox" id="c-openFull">Open skirt, the full width</label><div id="s-open"></div></div>
-<h3>Bulb</h3><div class="chips" id="bulbs"></div><div id="fitMsg"></div><p class="note">Typical bulb sizes. Measure the bulb you will use. LED only.</p>
+
 <div data-k="hang"><h3>Hole at the top</h3><div class="chips" id="cable"></div><p class="note">E27 holders clamp a shade in a 40 mm hole. 42 mm leaves a little play.</p></div>
 <label class="check"><input type="checkbox" id="c-openT">Open at the top</label><label class="check" data-k="wall"><input type="checkbox" id="c-openB">Open at the bottom</label>
 <div data-k="wall"><h3>Hanging system</h3><div id="fixWarn"></div><div id="fixDraw"></div><div id="s-flange"></div><ol><li>A folded steel plate screws to the wall box. It carries the bulb and hides behind the lamp.</li><li>The cable comes out of the wall through the plate. Nothing shows.</li><li>The flat back of the porcelain has two keyholes. They hook over two studs and drop 12 mm.</li><li>One slot is wider than the other, so small differences from firing do not matter.</li><li>Two silicone pads hold the lamp 3 mm off the wall. Warm air leaves through that gap.</li><li>To change the bulb, lift the lamp and take it off.</li></ol><p class="note">The plate fits screws 60 mm apart, as in Chinese 86 boxes and round European boxes. Have an electrician check the first one.</p></div></section>
+<section class="pane" id="pane-electric" hidden>
+<h3>Power system <small>Prototype</small></h3>
+<div class="pair" id="system" role="group" aria-label="Power system"></div>
+<div id="socketPanel" hidden><h3>LED bulb</h3><div class="chips" id="bulbs"></div><p class="note">Check the actual bulb and holder with a lighting professional. Set the mount in Assembly.</p></div>
+<div id="fitMsg" aria-live="polite"></div>
+<button class="btn" id="raiseBase" hidden></button>
+<div id="dcPanel">
+<p class="note" id="layerNote"></p>
+<h3>Stationary light <button class="lnk" id="ref">Reset to Loox5</button></h3>
+<span id="dcLabel"></span>
+<div id="s-load"></div>
+<p class="note">Use a matching external 24 V DC constant-voltage SELV supply. Keep the driver and distributor outside the porcelain. The Light tab simulates brightness.</p>
+<details open><summary>Module and carrier · actual mm</summary>
+<p class="note">The carrier includes the recessed body. Only the trim sits above it. Replace these allowances with measured sizes.</p>
+<div id="s-dc"></div></details>
+<details><summary>Cable and service access</summary><div id="s-lead"></div>
+<p class="note">The rear exit sits 13 mm above the foot. Keep the full factory lead removable through the hatch. Check connector size, routing and strain relief on the actual parts.</p></details>
+<p class="note">Verify temperatures, stability and electrical protection on the complete fired prototype with a lighting professional. The fit check covers dimensions only.</p>
+</div>
+<button class="btn" id="toJoint">Review assembly</button>
+</section>
 <section class="pane" id="pane-mold" hidden><h3>Clay</h3><div class="chips" id="clay"></div><div id="s-clay"></div><h3>Mold parts</h3><div class="chips" id="partsMode"></div><div id="moldMsg"></div><div id="s-mold"></div><label class="check"><input type="checkbox" id="c-marks">Ridges on the spare that show where to split</label><p class="note">The studio adds parts first. Only where a spot would still catch does it soften the shape.</p></section>
-<section class="pane" id="pane-out" hidden><h3>Save the files</h3><div class="chips" id="res"></div><label class="check"><input type="checkbox" id="x-mold">Mold parts, as STL</label><label class="check"><input type="checkbox" id="x-pic" checked>Pictures</label><div class="btns"><button class="btn p" id="export">Export zip</button></div><div id="exMsg"></div><p class="note">Includes the master STL files, settings and workshop notes. Two-piece lamps have separate shade and base masters.</p><h3 id="pc-h"></h3><div id="sl-print"></div><div id="costMsg"></div>
+<section class="pane" id="pane-out" hidden><h3>Save the files</h3><div class="chips" id="res"></div><label class="check"><input type="checkbox" id="x-mold">Mold parts, as STL</label><label class="check"><input type="checkbox" id="x-pic" checked>Pictures</label><div id="fileStatus"></div><label class="check"><input type="checkbox" id="ceramicOnly">Ceramic study only · omit hardware and photos</label><div class="btns"><button class="btn p" id="export">Export zip</button></div><div id="exMsg"></div><p class="note">Includes the master STL files, settings and workshop notes. Two-piece lamps have separate shade and base masters.</p><h3 id="pc-h"></h3><div id="sl-print"></div><div id="costMsg"></div>
 <h3>My lamps</h3><div class="btns"><button class="btn" id="save">Save this lamp</button><label class="btn">Open a settings file<input type="file" id="load" accept=".json" hidden></label></div><p class="note" id="libMsg"></p><div id="lib"></div></section>
 </div></aside>
 <main class="stage"><canvas id="view" aria-label="The lamp in three dimensions"></canvas>
 <div class="hud">
-<div class="modes glassy"><button data-mode="day">Daylight</button><button data-mode="lit">Lit</button><button data-mode="thick">Thickness</button><button data-mode="parts">Mold lines</button><button data-mode="mold">Mold</button><button data-mode="back" hidden>Back</button></div>
+<div class="modes glassy"><button data-mode="day">Daylight</button><button data-mode="lit">Lit</button><button data-mode="inside">Inside</button><button data-mode="thick">Thickness</button><button data-mode="parts">Mold lines</button><button data-mode="mold">Mold</button><button data-mode="back" hidden>Back</button></div>
 <div class="pair glassy" id="arrange"><button id="together">Together</button><button data-mode="apart">Apart</button></div>
 </div>
 <div class="readout"><div id="finish">Matte porcelain</div><div id="dims" class="glassy"></div></div>
@@ -183,6 +225,7 @@ h3{margin:14px 0 8px}.btn,.chip{font-size:12px}
 <script src="vendor/three147.js"></script><script src="vendor/orbit147.js"></script><script src="vendor/room147.js"></script>
 <script src="vendor/fflate.js"></script>
 <script src="engine.js"></script>
+<script src="power.js"></script>
 <script src="studio.js"></script>
 <script>
 try {

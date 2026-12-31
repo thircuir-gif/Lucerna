@@ -70,7 +70,15 @@ LAMPS['On a porcelain body'] = {
   'Cap on a Column': on('column', 210, { height: 165, width: 300, openD: 70, prof: [.4, .82, .97, 1, .98, .92, .84], capT: .6, crownT: 2.1, capB: .1 }),
 }; }
 // the largest usual bulb that fits, checked on a coarse version of the shade
-const bestBulb = (L, P) => { let last = null; for (const b of P.kind === 'wall' ? ['a60', 'g45', 'c35', 'mod'] : ['a60', 'g45', 'c35', 'mod']) { const f = L.build({ ...P, bulb: b, t1: 'smooth', t2: 'smooth', pic: 'none', op: 'none' }, { cell: 6 }), q = L.fit(f); last = b; if (q.passes && q.clear >= 9 && q.over < 25) return b; } return last; };
+const bestBulb = (L, P) => {
+  if(P.powerSystem==='dc24')return P.bulb||'a60';
+  for(const bulb of ['a60','g45','c35']){
+    const f=L.build({...P,bulb,t1:'smooth',t2:'smooth',pic:'none',op:'none'},{cell:6});
+    const q=L.fit(f);
+    if(q.passes&&q.clear>=9)return bulb;
+  }
+  return 'c35';
+};
 
 // starting lamps that begin as sculptures. Written by tests/mk.js
 LAMPS['From sculptures'] = {"Shell Lamp":{"body":{"from":"Spiral Shell","dir":0,"p":{"kind":"free","height":330,"width":200,"depthRatio":0.92,"fam":"shell","fN":5,"fThick":0.5,"fSpread":0.55,"fBlend":0.35,"fVar":0.2,"wander":0.15,"fTwist":0,"lean":0,"leanDir":0,"seed":4}},
@@ -160,11 +168,15 @@ const pct = v => Math.round(v * 100) + '%', mmv = v => v + ' mm', deg = v => v +
 const KIND = { table: 'Table' }, esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const CLAY = [['Jade porcelain', 18], ['White porcelain', 14], ['Custom', null]], WARM = { candle: ['Candle, 2200 K', '#ff9a45'], warm: ['Warm, 2700 K', '#ffb46b'], soft: ['Soft white, 3000 K', '#ffc78c'], neutral: ['Neutral, 4000 K', '#ffe2c4'] };
 const BR = typeof BRIDGE === 'undefined' ? null : BRIDGE, FAMS = BR ? FS.FAMS : {};
-const full = (n, p) => ({ ...clone(D), ...L.STAND, keepBase: false, kind: 'table', autoBulb: true, res: 'fine', warm: 'warm', stem: 900, ...clone(p), name: n });
+const full = (n, p) => ({ ...clone(D), ...L.STAND, ...L.powerDefaults, powerSystem:'dc24', socketMount:'nipple', keepBase: false, kind: 'table', autoBulb: true, res: 'fine', warm: 'soft', stem: 900, ...clone(p), name: n });
 let P = full('Lotus Stem', LAMPS['On a porcelain body']['Lotus Stem']), view = 'day', room = .2, lamp = 1, F = null, B = null, B0 = null, S = null, M = null, FIT = null, tool = null, sel = -1, picked = 'Lotus Stem';
 
 // ---------- controls ----------
 const SL = {
+  load: [['watts','LED load',.2,12,.1,v=>v+' W'],['driverW','Supply limit',1,60,1,v=>v+' W']],
+  dc: [['ledD','Trim Ø',20,85,.5,mmv],['ledH','Trim height',1,30,.5,mmv],['coolerD','Carrier Ø',30,100,.5,mmv],['coolerH','Carrier depth',16,42,.5,mmv],['postH','Post height',12,150,1,mmv]],
+  lead: [['leadD','Lead Ø',2,6,.1,mmv],['bendR','Bend radius',8,40,.5,mmv]],
+  tolerance: [['fitBudget','Fit allowance',.1,2,.1,mmv]],
   size: [['height', 'Height', 80, 400, 1, mmv], ['width', 'Width', 80, 400, 1, mmv], ['depth', 'Depth', .4, 1.2, .01, pct]],
   ends: [['capT', 'Top rounding', .02, .8, .01, pct], ['crownT', 'Top shape', 1.3, 6, .05, v => v < 1.8 ? 'pointed' : v < 3 ? 'round' : 'flat'], ['line', 'Line', 0, 1.6, .05, v => v < .1 ? 'as drawn' : v < .7 ? 'soft' : v < 1.2 ? 'flowing' : 'very soft'], ['capB', 'Foot rounding', 0, .6, .01, pct], ['crownB', 'Foot shape', 1.3, 6, .05, v => v < 1.8 ? 'pointed' : v < 3 ? 'round' : 'flat']],
   jar: [['lip', 'Neck', 0, 50, 1, off0(mmv)], ['lipD', 'Mouth', 60, 220, 1, v => 'Ø ' + v + ' mm'], ['footH', 'Foot ring', 0, 40, 1, off0(mmv)], ['join', 'Join of two bowls', 0, 4, .1, off0(v => v.toFixed(1) + ' mm')], ['joinH', 'Join height', .2, .8, .01, pct]],
@@ -250,6 +262,10 @@ $('#construction').onclick=e=>{
   sync(); commit();
 };
 $('#together').onclick=()=>setView(assembledView);
+$('#ceramicOnly').onchange=e=>{
+  $('#x-pic').disabled=e.target.checked;
+  $('#export').textContent=e.target.checked?'Export ceramic ZIP':'Export ZIP';
+};
 $('#download').onclick=()=>$('[data-tab=out]').click();
 $('#quickSave').onclick=()=>{
   $('#save').click();
@@ -257,15 +273,41 @@ $('#quickSave').onclick=()=>{
   setTimeout(()=>$('#quickSave').textContent='Save',1700);
 };
 function syncDuo(two) {
+  if($('#ceramicOnly').checked){
+    $('#ceramicOnly').checked=false;
+    $('#x-pic').disabled=false;
+    $('#export').textContent='Export ZIP';
+  }
+  const dc=P.powerSystem==='dc24';
+  if(dc)P.bHold='nipple';
+  press('#system',P.powerSystem);
+  $('#powerMenu').textContent=dc?'24 V DC':'LED bulb';
+  $('#dcPanel').hidden=!dc;
+  $('#socketPanel').hidden=$('#socketMount').hidden=dc;
   press('#construction',two?'two':'one');
   $('#retain').checked=!!P.keepBase;
-  $('#arrange').hidden=!two;
+  $('#arrange').hidden=!two&&!dc;
   $('[data-tab=base]').hidden=!two;
   $('.tabs').classList.toggle('single',!two);
   if(!two&&!$('#pane-base').hidden) $('[data-tab=form]').click();
-  if(!two&&view==='apart') setView(assembledView);
+  if(!two&&!dc&&view==='apart') setView(assembledView);
 }
-chips('#joint', [['twist', 'Twist lock · 45°'], ['seat', 'Resting seat']], v => { P.bJoint = v; touch(); }); chips('#hold', Object.entries(L.HOLDS).map(([k, v]) => [k, v[0]]), v => { P.bHold = v; });
+
+$('#powerMenu').onclick=()=>$('[data-tab=electric]').click();
+$('#toJoint').onclick=()=>$('[data-tab=fix]').click();
+$('#useSeat').onclick=()=>{P.bJoint='seat';sync();commit();};
+$('#raiseBase').onclick=()=>{if(FIT&&P.base){P.bH=Math.max(P.bH,FIT.power.minHeight+2);P.keepBase=true;sync();commit();}};
+$('#ref').onclick=()=>{
+  const {fitBudget,...reference}=L.powerDefaults;
+  Object.assign(P,reference,{warm:'soft'});sync();commit();
+};
+chips('#system',[['dc24','24 V DC'],['socket','LED bulb']],v=>{
+  if(v===P.powerSystem)return;
+  if(v==='dc24'){P.socketMount=P.bHold; P.bHold='nipple';}
+  else P.bHold=P.socketMount;
+  P.powerSystem=v;camReset=true;
+});
+chips('#joint', [['twist', 'Twist lock · 45°'], ['seat', 'Resting seat']], v => { P.bJoint = v; touch(); }); chips('#hold', Object.entries(L.HOLDS).map(([k, v]) => [k, v[0]]), v => { P.socketMount = P.bHold = v; });
 opts('#bSec', { same: ['As the shade'], ...L.SECT }, 'bSec'); opts('#bT', { smooth: ['Perfectly smooth'], same: ['Same as the shade'], ...Object.fromEntries(Object.entries(L.SKINS).filter(([k]) => k !== 'smooth')) }, 'bT');
 chips('#warm', Object.entries(WARM).map(([k, v]) => [k, v[0]]), v => { P.warm = v; }); chips('#cable', Object.entries(L.CABLE).map(([k, v]) => [k, v[0]]), v => { P.cable = v; });
 chips('#clay', CLAY.map(([n, s]) => [n, n + (s ? ' ' + s + '%' : '')]), v => { const s = CLAY.find(c => c[0] === v)[1]; if (s) P.shrink = s; });
@@ -275,7 +317,7 @@ for (const k of ['openFull', 'openT', 'openB', 'marks']) $('#c-' + k).addEventLi
 $('#presets').innerHTML = Object.entries(LAMPS).sort((a, b) => (b[0] === 'On a porcelain body') - (a[0] === 'On a porcelain body')).map(([g, o]) => `<div class="grp">${g === 'On a porcelain body' ? 'Paired designs' : g === 'Table' ? 'Classic shades' : 'Sculptural shades'}</div><div class="chips">${Object.keys(o).map(n => `<button class="chip" data-v="${n}">${n}</button>`).join('')}</div>`).join('');
 $('#presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.v; for (const g in LAMPS) if (LAMPS[g][n]) P = keep(full(n, LAMPS[g][n])); picked = n; sel = -1; camReset = true; sync(); commit(); });
 function keep(q) {
-  for(const k of ['shrink','warm','res','plaster','marks','wall','keepBase']) q[k]=P[k];
+  for(const k of ['shrink','warm','res','plaster','marks','wall','keepBase','socketMount','powerSystem','autoBulb','bulb',...Object.keys(L.powerDefaults)]) q[k]=P[k];
   const standKeys=P.keepBase||!P.base ? Object.keys(L.STAND) : ['bJoint','bGap','bWall','bHold'];
   for(const k of standKeys) q[k]=P[k];
   q.kind='table';
@@ -304,9 +346,9 @@ function drawSpots() { $('#spots').innerHTML = P.spots.length ? P.spots.map((s, 
 $('#spots').addEventListener('click', e => { const d = e.target.dataset; if (d.i) { sel = sel === +d.i ? -1 : +d.i; drawSpots(); } if (d.d) { P.spots.splice(+d.d, 1); sel = -1; drawSpots(); commit(); } });
 $('#spots').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; P.spots[sel][k] = +e.target.value; e.target.nextElementSibling.textContent = SP.find(q => q[0] === k)[5](+e.target.value); draft(); }); $('#spots').addEventListener('change', () => commit());
 
-const onBody = () => P.base && P.kind === 'table', lift = () => P.kind === 'floor' ? P.stem : onBody() && B ? B.deck : 0;
+const onBody = () => P.base && P.kind === 'table', lift = () => P.kind === 'floor' ? P.stem : onBody() && B ? B.deck : P.powerSystem==='dc24' ? 44 : 0;
 function sync() { for (const k in inp) { inp[k].el.value = P[k]; $('#o-' + k).textContent = inp[k].fmt(P[k]); } for (const k of ['secA', 'secB', 't2']) $('#' + k).value = P[k]; $('#name').value = P.name;
-  const bs = onBody(); syncDuo(bs); $('#baseOn').hidden = !P.base; $('#jointFix').hidden = !P.base;  $('#s-baseT').hidden = P.bT === 'smooth' || P.bT === 'same'; $('#bSec').value = P.bSec; $('#bT').value = P.bT; press('#joint', P.bJoint); press('#hold', P.bHold); press('#bases', P.bStyle); press('#bases2', P.bStyle); $('#r-bLine').hidden = P.bJoint === 'seat' || P.bSec === 'same'; $('#s-jar').hidden = !!P.body || P.kind === 'wall' || P.kind === 'hang'; for (const k of ['lip', 'lipD']) $('#r-' + k).hidden = !P.openT; $('#r-lipD').hidden = !P.openT || !P.lip; $('#r-joinH').hidden = !P.join; $('#r-line').hidden = !!P.body; $('[data-mode=apart]').hidden = !bs; if (!bs && view === 'apart') setView(assembledView);
+  const bs = onBody(); syncDuo(bs); $('#baseOn').hidden = !P.base; $('#jointFix').hidden = !P.base;  $('#s-baseT').hidden = P.bT === 'smooth' || P.bT === 'same'; $('#bSec').value = P.bSec; $('#bT').value = P.bT; press('#joint', P.bJoint); press('#hold', P.bHold); press('#bases', P.bStyle); press('#bases2', P.bStyle); $('#r-bLine').hidden = P.bJoint === 'seat' || P.bSec === 'same'; $('#s-jar').hidden = !!P.body || P.kind === 'wall' || P.kind === 'hang'; for (const k of ['lip', 'lipD']) $('#r-' + k).hidden = !P.openT; $('#r-lipD').hidden = !P.openT || !P.lip; $('#r-joinH').hidden = !P.join; $('#r-line').hidden = !!P.body;
    press('#t1', P.t1); press('#t1f', P.t1); for (const q of [1, 2]) $('#r-tw' + q).hidden = String(P['t' + q]).startsWith('f:'); press('#pics', P.pic); press('#ops', P.op); press('#warm', P.warm); press('#cable', P.cable); press('#res', P.res); press('#partsMode', P.partsMode === 'auto' ? 'auto' : P.parts); press('#clay', (CLAY.find(c => c[1] === P.shrink) || ['Custom'])[0]); press('#presets', picked || '');
   for (const k of ['openFull', 'openT', 'openB', 'marks']) $('#c-' + k).checked = P[k]; const w = P.kind === 'wall', h = P.kind === 'hang'; $$('[data-k]').forEach(e => { if (e.closest('.pane') && !e.matches('input')) e.hidden = !e.dataset.k.split(' ').includes(P.kind); }); $('#r-openD').hidden = w || (h && P.openFull);
   $('#lay1').hidden = P.t1 === 'smooth'; $('#lay2').hidden = P.t2 === 'smooth'; $('#picOn').hidden = P.pic === 'none'; $('#opOn').hidden = P.op === 'none'; $('[data-mode=back]').hidden = !w; if (!w && view === 'back') setView('day'); drawSpots(); drawProf(); syncBody(); }
@@ -314,7 +356,7 @@ function sync() { for (const k in inp) { inp[k].el.value = P[k]; $('#o-' + k).te
 // ---------- history and library ----------
 let hist = [], hi = -1; const HK = 'lucerna-duo-v1', get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 function commit(build = true) { const s = JSON.stringify(P); if (hist[hi] !== s) { hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 60) hist.shift(); hi = hist.length - 1; } put(HK + '-now', P); $('#undo').disabled = hi < 1; $('#redo').disabled = hi >= hist.length - 1; if (build) solid(); }
-const step = d => { if (hi + d < 0 || hi + d >= hist.length) return; hi += d; const k = P.kind; P = JSON.parse(hist[hi]); if (k !== P.kind) camReset = true; picked = null; sync(); commit(); }; $('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1);
+const step = d => { if (hi + d < 0 || hi + d >= hist.length) return; hi += d; const k = P.kind, prev=P; P = JSON.parse(hist[hi]); if (k !== P.kind || prev.base!==P.base || prev.powerSystem!==P.powerSystem) camReset = true; picked = null; sync(); commit(); }; $('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1);
 addEventListener('keydown', e => { if (!$('.side').inert && !ROOT.host.hidden && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/^(text|)$/.test(e.composedPath()[0].type ?? 'x')) { e.preventDefault(); step(e.shiftKey ? 1 : -1); } });
 let lib = get(HK + '-lib', []), gone = null; const undoGone = () => { clearTimeout(gone.tm); lib.splice(Math.min(gone.i, lib.length), 0, gone.item); put(HK + '-lib', lib); gone = null; drawLib(); }; function drawLib() { $('#lib').innerHTML = lib.length || gone ? lib.map((p, i) => `<div><span>${esc(p.name)}</span><button data-o="${i}">Open</button><button data-d="${i}">Delete</button></div>`).join('') : '<p class="note">No saved lamps yet.</p>'; if (gone) {
     const h=$('#lib'), row=document.createElement('div'), name=document.createElement('span'), undo=document.createElement('button');
@@ -358,7 +400,7 @@ function lampGroup(f, s, q, full = true) { const g = new THREE.Group(), gl = glo
   inO.value = P.wall; if (onBody()) g.add(footRing(f)); else if (P.kind !== 'wall' ? true : P.openB) g.add(strip(f, s, 0, P.kind === 'wall' || P.openFull ? P.wall : Math.max(P.wall, (f.r[0] - P.openD / 2)))); if (P.openT) g.add(strip(f, s, s.nr - 1, P.wall));
   if (P.kind === 'hang' && !P.openT) { const r = L.CABLE[P.cable][1] / 2; const c = mesh(new THREE.CylinderGeometry(Math.max(8, r + 5), Math.max(8, r + 5), 5, 40), black, f.cx(1), f.H + 2.5, f.cz(1)); g.add(c, mesh(new THREE.CylinderGeometry(2.6, 2.6, 1600, 12), black, f.cx(1), f.H + 802, f.cz(1))); }
   if (P.kind === 'wall') { const b = backMesh(f), w = P.wall; for (const z of [0, w]) { const k = mesh(geo(b, new Float32Array(b.hole.length).fill(.3)), backM); k.position.z = z; k.castShadow = false; g.add(k); } const sh = mesh(geo({ ...b, hole: b.hole.map(() => 9) }, b.hole), shutM); sh.receiveShadow = false; g.add(sh); // stops the bulb from shining out through the gap behind the lamp
-    const po = plateObj(f); po.add(bulbObj(q.bulb)); po.position.x = view === 'back' ? -(P.width / 2 + f.back.plate.w / 2 + 50) : 0; g.add(po); } else if (!onBody()) g.add(bulbObj(q.bulb)); return g; }
+    const po = plateObj(f); po.add(bulbObj(q.bulb)); po.position.x = view === 'back' ? -(P.width / 2 + f.back.plate.w / 2 + 50) : 0; g.add(po); } else if (!onBody()&&!q.bulb.dc) g.add(bulbObj(q.bulb)); return g; }
 const standM = new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: .62 }), standT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .7, vertexColors: true });
 const APART = 145; // how far the shade is lifted in the Apart view
 const rawGeo = m => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3)); g.setIndex(new THREE.BufferAttribute(m.indices, 1)); return g; };
@@ -366,52 +408,66 @@ function footRing(f) { // the shade's foot with its opening, and the notches of 
   const tw = L.twisted(P), nt = tw ? L.notches(f.sec) : [], o = P.openD / 2, V = [], I = [], N = f.N; for (let i = 0; i < N; i++) { const t = f.A[i], q = Math.min(f.r[i] - 1, o + (tw ? L.lugs(t, nt, o, 1.2) : 0)), s = Math.sin(t), c = Math.cos(t), e = Math.max(q + .5, f.r[i] - P.wall * .4); for (const [r, y] of [[f.r[i], 0], [q, 0], [q, 0], [q, P.wall], [q, P.wall], [e, P.wall]]) V.push(f.cx(0) + r * s, y, f.cz(0) + r * c); }
   for (let i = 0; i < N; i++) for (const k of [0, 2, 4]) { const a = i * 6 + k, b = (i + 1) % N * 6 + k; I.push(a, a + 1, b + 1, a, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setIndex(I); g.computeVertexNormals(); return mesh(g, rimM); }
 function standObj(b) { const g = new THREE.Group(), m = L.standMesh(b, 0), ge = rawGeo(m); ge.computeVertexNormals(); if (view === 'parts') { const n = b.N, own = new Int8Array(n), c = new Float32Array(m.positions.length); b.sec.forEach(([a, e], k) => { for (let i = a; i < e; i++) own[i % n] = k; }); for (let i = 0; i < c.length / 3; i++) c.set(HUE[(Math.floor(i / n) >= m.g.cut ? 7 : own[i % n]) % 8], i * 3); ge.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-  g.add(mesh(ge, view === 'parts' ? standT : standM)); const back = Math.round(b.N / 2) % b.N, j = b.rows.findIndex(y => y >= b.cabY), r = b.r[Math.max(0, j) * b.N + back], p = [[0, b.cabY, -r + 6], [0, b.cabY, -r - 6], [0, 5, -r - 26], [30, 3.2, -r - 90], [120, 3.2, -r - 125], [900, 3.2, -r - 130]].map(q => new THREE.Vector3(...q)); g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 60, 3, 10), black)); g.position.set(b.cx, 0, b.cz); return g; }
+  g.add(mesh(ge, view === 'parts' ? standT : standM)); if(P.powerSystem==="dc24"){g.position.set(b.cx,0,b.cz);return g;} const back = Math.round(b.N / 2) % b.N, j = b.rows.findIndex(y => y >= b.cabY), r = b.r[Math.max(0, j) * b.N + back], p = [[0, b.cabY, -r + 6], [0, b.cabY, -r - 6], [0, 5, -r - 26], [30, 3.2, -r - 90], [120, 3.2, -r - 125], [900, 3.2, -r - 130]].map(q => new THREE.Vector3(...q)); g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 60, 3, 10), black)); g.position.set(b.cx, 0, b.cz); return g; }
 const shutM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), backM = hook(new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: .65, side: THREE.DoubleSide }), { value: 0 });
 let depthNow = 100;
-function draw(f, s, q) { clear(); F = f; S = s; FIT = q; if (onBody()) { if (!B || B0 !== f) { B = L.stand(f); B0 = f; } } else B = B0 = null; let dz = 0, wx = 0; for (let i = 0; i < s.positions.length; i += 3) { dz = Math.max(dz, s.positions[i + 2]); wx = Math.max(wx, Math.abs(s.positions[i])); } depthNow = dz; shown = null;
-  if (view === 'mold') drawMold(); else { const g = lampGroup(f, s, q); shown = g; const H = f.H; G.add(g); if (onBody()) { const y = lift(), bo = bulbObj(q.bulb); bo.position.y = y; G.add(standObj(B), bo); g.position.y = y; if (view === 'apart') { const w = L.twisted(P) ? -L.TURN : 0, c = Math.cos(w), s = Math.sin(w), x = f.cx(0), z = f.cz(0); g.rotation.y = w; g.position.set(x - x * c - z * s, y + APART + q.bulb.top, z + x * s - z * c); } } if (P.kind === 'floor') { g.position.y = P.stem; G.add(mesh(new THREE.CylinderGeometry(6, 6, P.stem, 24), black, f.cx(0), P.stem / 2, f.cz(0)), mesh(new THREE.CylinderGeometry(Math.min(P.openD / 2 - 3, 60), Math.min(P.openD / 2 - 3, 60), 4, 40), black, f.cx(0), P.stem + 2, f.cz(0)), mesh(new THREE.CylinderGeometry(150, 150, 12, 64), black, 0, 6, 0)); }
+const powerGroup=DuoPower.renderer(THREE,mesh,metal,black,glass,standM);
+function showInside(inside) {
+  for(const mat of [standM,body,inner,rimM]){
+    if(mat.transparent===inside)continue;
+    mat.transparent=inside;mat.depthWrite=!inside;
+    mat.opacity=inside?.13:1;mat.needsUpdate=true;
+  }
+}
+function draw(f, s, q, b) { clear(); showInside(view==="inside"); F = f; S = s; FIT = q; if (onBody()) { if (!B || B0 !== f) { B = b||L.stand(f); B0 = f; } } else B = B0 = null; let dz = 0, wx = 0; for (let i = 0; i < s.positions.length; i += 3) { dz = Math.max(dz, s.positions[i + 2]); wx = Math.max(wx, Math.abs(s.positions[i])); } depthNow = dz; shown = null;
+  if (view === 'mold') drawMold(); else { const g = lampGroup(f, s, q); shown = g; const H = f.H; G.add(g); if (onBody()||q.bulb.dc) {
+    const y=lift();
+    if(onBody())G.add(standObj(B));
+    if(q.bulb.dc)G.add(powerGroup(f,q,view==='inside'));
+    else {const bo=bulbObj(q.bulb);bo.position.y=y;G.add(bo);}
+    g.position.y = y; if (view === 'apart') { const w = L.twisted(P) ? -L.TURN : 0, c = Math.cos(w), s = Math.sin(w), x = f.cx(0), z = f.cz(0); g.rotation.y = w; g.position.set(x - x * c - z * s, y + APART + q.bulb.top, z + x * s - z * c); } } if (P.kind === 'floor') { g.position.y = P.stem; G.add(mesh(new THREE.CylinderGeometry(6, 6, P.stem, 24), black, f.cx(0), P.stem / 2, f.cz(0)), mesh(new THREE.CylinderGeometry(Math.min(P.openD / 2 - 3, 60), Math.min(P.openD / 2 - 3, 60), 4, 40), black, f.cx(0), P.stem + 2, f.cz(0)), mesh(new THREE.CylinderGeometry(150, 150, 12, 64), black, 0, 6, 0)); }
     if (P.kind === 'wall') { if (view !== 'back') G.add(mesh(new THREE.PlaneGeometry(9000, 9000), wallM, 0, 0, -3)); } else { G.add(mesh(new THREE.PlaneGeometry(9000, 9000), wallM, 0, 0, -Math.max(260, wx + 130))); const t = mesh(new THREE.PlaneGeometry(9000, 9000), tabM, 0, P.kind === 'hang' ? -H * .75 - 300 : 0); t.rotation.x = -Math.PI / 2; G.add(t); } }
   look(); frame(f, dz, wx); hud(); }
 function drawMold() { if (!M || M.f !== F) M = { f: F }; if (!M.parts) { const ff = M.sf = L.build(P, { cell: exportPitch(P), print: 1 }); M.pos = L.positive(ff); M.parts = L.molds(ff, M.pos); } const k = 1 - P.shrink / 100, grp = new THREE.Group(), mk = (m, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3)); g.setIndex(new THREE.BufferAttribute(m.indices, 1)); const h = g.toNonIndexed(); h.computeVertexNormals(); return mesh(h, mat); }; const pm = mk(M.pos, base); grp.add(pm); const e = P.width * .75 + P.plaster; for (const p of M.parts) { const o = mk(p, plasterM); o.position.set(p.dir[0] * e, 0, p.dir[2] * e); grp.add(o); } grp.scale.setScalar(k); G.add(grp);
   if (onBody()) { if (!M.stand) { const b = L.stand(M.sf, { print: 1 }); M.stand = L.standMesh(b, 1); M.sp = L.standMolds(b, M.stand); } const g2 = new THREE.Group(); g2.add(mk(M.stand, base)); let X = 0; const sp = M.stand.positions; for (let i = 0; i < sp.length; i += 3) X = Math.max(X, Math.hypot(sp[i], sp[i + 2])); const e2 = X * 1.35 + P.plaster; for (const p of M.sp) { const o = mk(p, plasterM); o.position.set(p.dir[0] * e2, p.dir[1] * (X + P.plaster + 20), p.dir[2] * e2); g2.add(o); } g2.scale.setScalar(k); const w = (e + e2) * k + 90; g2.position.x = w / 2 + 60; grp.position.x = -w / 2 - 60; G.add(g2); } }
 function look() { const night = view === 'lit', mold = view === 'mold' || view === 'parts' || view === 'back', col = new THREE.Color(WARM[P.warm][1]), on = night ? lamp : 0; U.uCol.value = col; U.uLamp.value = on * 1.5; U.uMap.value = view === 'thick' ? 1 : view === 'parts' ? 2 : 0; const rm = night ? room : 1; sc.environment && [body, inner, wallM, tabM, base, plasterM, metal, black, rimM, backM, standM, standT].forEach(m => { m.envMapIntensity = night ? rm * .4 : mold ? 1 : .85; }); hemi.intensity = night ? rm * .12 : .3; key.intensity = night ? rm * 1.3 : 1.35; bl.color = soft.color = col.clone(); bl.intensity = on * 60000; soft.intensity = on * (P.kind === 'wall' ? 52000 : 42000); soft.visible = on > 0; bl.visible = on > 0 && (P.kind !== 'wall' || P.openT || P.openB || P.op !== 'none' || P.spots.some(s => s.type === 'hole')); glass.emissiveIntensity = on * 3; glass.emissive = col.clone().lerp(new THREE.Color(1, 1, 1), .35); rimM.emissive = col; rimM.emissiveIntensity = on * .35; standM.emissive = col; standM.emissiveIntensity = on * .035;
   sc.background = new THREE.Color(night ? '#0d0b09' : mold ? '#d9d4ca' : '#c2c9c1').multiplyScalar(1); R.toneMappingExposure = night ? 1 : .82; if (FIT && F) { const y0 = lift(), c = FIT.bulb.c; bl.position.set(c[0], c[1] + y0, c[2]); soft.position.set(c[0], c[1] + y0, P.kind === 'wall' ? depthNow * .85 : c[2]); key.castShadow = view !== 'back'; key.target.position.set(0, onBody() ? (F.H + y0) / 2 : F.H / 2 + y0, 0); key.position.set(-500, 900 + (onBody() ? 100 : y0), view === 'back' ? -900 : 800); } need = 1; }
-function frame(f, dz, wx) { const up = onBody(), Y = up ? lift() + (view === 'apart' ? APART + FIT.bulb.top : 0) : 0, y0 = P.kind === 'floor' && view !== 'mold' ? P.stem : 0, k = view === 'mold' ? 2.5 : view === 'back' ? 1.15 : 1.48, sz = (up && view === 'mold' ? 1.35 : 1) * Math.max(f.H + Y, (wx * 2 + (view === 'back' ? f.back.plate.w + 50 : 0)) * (cam.aspect < 1 ? 1 / cam.aspect : 1.05)); if (camReset) { const d = sz * k / 2 / Math.tan(14 * Math.PI / 180), a = view === 'back' ? 2.85 : P.kind === 'wall' ? .42 : .3, e = view === 'mold' ? .5 : P.kind === 'hang' ? -.04 : .13, c = new THREE.Vector3(view === 'back' ? -(f.back.plate.w / 2 + 25) : 0, (up && view !== 'mold' ? (f.H + Y) / 2 : f.H / 2 + y0), P.kind === 'wall' ? dz * .3 : 0); ctl.target.copy(c); cam.position.set(c.x + d * Math.sin(a) * Math.cos(e), c.y + d * Math.sin(e), c.z + d * Math.cos(a) * Math.cos(e)); camReset = false; ctl.update(); } }
+function frame(f, dz, wx) { const up = onBody()||FIT.bulb.dc, Y = up ? lift() + (view === 'apart' ? APART + FIT.bulb.top : 0) : 0, y0 = P.kind === 'floor' && view !== 'mold' ? P.stem : 0, k = view === 'mold' ? 2.5 : view === 'back' ? 1.15 : 1.48, sz = (up && view === 'mold' ? 1.35 : 1) * Math.max(f.H + Y, (wx * 2 + (view === 'back' ? f.back.plate.w + 50 : 0)) * (cam.aspect < 1 ? 1 / cam.aspect : 1.05)); if (camReset) { const d = (view==='inside'?Math.max(130,Y+FIT.bulb.top,wx*1.1/Math.min(1,cam.aspect)):sz) * k / 2 / Math.tan(14 * Math.PI / 180), a = view==='inside'?1.88:view === 'back' ? 2.85 : P.kind === 'wall' ? .42 : .3, e = view === 'mold' ? .5 : P.kind === 'hang' ? -.04 : .13, c = new THREE.Vector3(view === 'back' ? -(f.back.plate.w / 2 + 25) : 0, (view==='inside'?Math.min((f.H+Y)/2,(Y+FIT.bulb.top)/2):up && view !== 'mold' ? (f.H + Y) / 2 : f.H / 2 + y0), P.kind === 'wall' ? dz * .3 : 0); ctl.target.copy(c); cam.position.set(c.x + d * Math.sin(a) * Math.cos(e), c.y + d * Math.sin(e), c.z + d * Math.cos(a) * Math.cos(e)); camReset = false; ctl.update(); } }
 let need = 1; function size() { const r = cv.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; R.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); need = 1; } new ResizeObserver(size).observe(cv.parentElement); ctl.addEventListener('change', () => { need = 1; });
 (function loop() { requestAnimationFrame(loop); if (window.__stop) return; ctl.update(); if (need) { need = 0; R.render(sc, cam); } })();
 
 // ---------- building ----------
 let tq = 0, busy = false; const fail = e => { console.error(e); $('#msg').textContent = 'This shape could not be built. Undo the last step.'; };
-function make(cell, max) { if (P.autoBulb && max) { P.bulb = bestBulb(L, P); } const f = L.build(P, { cell }), s = L.shade(f); draw(f, s, L.fit(f)); }
+function make(cell, max) { if (P.autoBulb && max && P.powerSystem!=='dc24') { P.bulb = bestBulb(L, P); } const f = L.build(P, { cell }), s = L.shade(f), b=onBody()?L.stand(f):null; draw(f, s, L.fit(f,b,s), b); legend(); }
 function draft() { if (busy) return; busy = true; requestAnimationFrame(() => { busy = false; try { M = null; if (view === 'mold') return; make(3.4); } catch (e) { fail(e); } clearTimeout(tq); tq = setTimeout(solid, 350); }); }
 const exportPitch = p => ({ std: 1.3, fine: .95, ultra: .7 }[p.res] || .95) * Math.max(1, Math.sqrt(p.width*p.height)/330);
 function solid() { clearTimeout(tq); $('#busy').hidden = false; tq = setTimeout(() => { try { M = null; make(exportPitch(P), true); PCOST.update(); $('#msg').textContent = ''; } catch (e) { fail(e); } $('#busy').hidden = true; }, 20); }
-function setView(v) { if(v==='apart'&&!onBody())v=assembledView; const was = view; view = v; press('.modes', ''); $$('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === v)); $('#dim').hidden = v !== 'lit';
+function setView(v) { if(v==='apart'&&!onBody()&&P.powerSystem!=='dc24')v=assembledView; const was = view; view = v; press('.modes', ''); $$('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === v)); $('#dim').hidden = v !== 'lit';
   $('#together').setAttribute('aria-pressed',v !== 'apart');
   $('[data-mode=apart]').setAttribute('aria-pressed',v === 'apart');
   $('.stage').classList.toggle('night', v === 'lit');
   if(v==='day'||v==='lit') assembledView=v;
-   if (v === 'mold' || was === 'mold' || v === 'back' || was === 'back' || v === 'apart' || was === 'apart') camReset = true; if (F && F.P.kind === P.kind && !!F.P.base === !!P.base && !!B === !!P.base) draw(F, S, FIT); legend(); } $$('[data-mode]').forEach(b => b.addEventListener('click', () => { $('#busy').hidden = false; setTimeout(() => { setView(b.dataset.mode); $('#busy').hidden = true; }, 20); }));
+   if (v==='inside'||was==='inside'||v === 'mold' || was === 'mold' || v === 'back' || was === 'back' || v === 'apart' || was === 'apart') camReset = true; if (F && F.P.kind === P.kind && FIT.power.dc===(P.powerSystem==='dc24') && !!F.P.base === !!P.base && !!B === !!P.base) draw(F, S, FIT); legend(); } $$('[data-mode]').forEach(b => b.addEventListener('click', () => { $('#busy').hidden = false; setTimeout(() => { setView(b.dataset.mode); $('#busy').hidden = true; }, 20); }));
 $('#room').addEventListener('input', e => { room = +e.target.value; look(); }); $('#power').addEventListener('input', e => { lamp = +e.target.value; look(); });
-function legend() { const t = { lit: '', day: '', thick: 'Where the light gets through. Amber is the thinnest wall, blue is thicker.', parts: 'Each colour is one mold part.', mold: onBody() ? 'Left, the shade. Right, the body. The prints in the middle, the plaster parts pulled away.' : 'The print in the middle, the plaster parts pulled away.', apart: !onBody() ? '' : L.twisted(P) ? 'The shade goes straight down over the lugs, then turns an eighth of a turn and holds.' : 'The shade goes straight down into its seat.', back: 'The flat back with its opening and two keyholes. Beside it, the metal plate that stays on the wall.' }[view]; $('#legend').textContent = t; $('#legend').hidden = !t; }
+function legend() { const t = { lit: '', inside:P.powerSystem==='dc24'?'Fixed LED and cable in section. The shade lifts off independently.':'Socket and bulb envelope.', day: '', thick: 'Where the light gets through. Amber is the thinnest wall, blue is thicker.', parts: 'Each colour is one mold part.', mold: onBody() ? 'Left, the shade. Right, the body. The prints in the middle, the plaster parts pulled away.' : 'The print in the middle, the plaster parts pulled away.', apart: !onBody() ? '' : L.twisted(P) ? 'Align and lower. Turn the shade 45° counterclockwise from above. No detent.' : 'The shade rests in a 6 mm seat under gravity.', back: 'The flat back with its opening and two keyholes. Beside it, the metal plate that stays on the wall.' }[view]; $('#legend').textContent = t; $('#legend').hidden = !t; }
 const gr = g => g < 1000 ? Math.round(g / 10) * 10 + ' g' : (g / 1000).toFixed(1) + ' kg';
 function hud() { const s = F.seams, n = F.sec.length + (P.kind === 'wall' ? 1 : 0), k = F.k; let A = 0; const p = S.positions, I = S.indices; for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2]; A += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2; } if (P.kind === 'wall') { const B = F.back; for (let j = 1; j < F.nB; j++) A += (F.r[j * F.N] + F.r[j * F.N + F.N - 1]) * (F.rows[j].h - F.rows[j - 1].h) * F.H; A -= 3.8 * B.a * B.b; } const g = A * P.wall * .0024; let w = 0; for (let i = 0; i < p.length; i += 3) w = Math.max(w, Math.abs(p[i])); const bs = onBody(); let bw = 0; if (bs) { bw = L.standArea(B) * P.bWall * .0024; weightB = bw; for (let i = 0; i < B.r.length; i++) w = Math.max(w, Math.abs(B.r[i] * Math.sin(B.A[i % B.N]) + B.cx)); } weight = g;
-  $('#dims').innerHTML = `<b>${bs ? B.seat ? 'Resting seat' : 'Twist lock · 45°' : 'One piece'}</b><br>${Math.round(bs ? B.total : P.height)} × ${Math.round(w * 2)}${P.kind === 'wall' ? ' × ' + Math.round(depthNow + 3) : ''} mm fired<br>≈ ${gr(g)}${bs ? ' + ' + gr(bw) : ''} porcelain<br>${bs ? n + ' + ' + (B.sec.length + 1) : n} mold parts<span id="costHost"></span>`; const q = FIT, L2 = L.BULBS[P.bulb]; press('#bulbs', P.autoBulb ? 'auto' : P.bulb);
-  const bad = !q.passes || q.clear < 3, tight = q.clear < 9; let t = ''; if (bad) t = `<div class="warn">${L2[0]} does not fit. ${!q.passes ? (P.kind === 'wall' ? 'The opening in the flat back is too small for it. Make the lamp taller or wider, or use a smaller bulb.' : 'It cannot pass through the opening.') : 'It would touch the porcelain. Make the lamp larger or deeper, or use a smaller bulb.'}</div>`; else if (tight) t = `<div class="warn">${L2[0]} fits, with only ${Math.floor(q.clear)} mm of air at the closest point. Try for 10 mm.</div>`; else t = `<div class="ok">${L2[0]} fits, with ${Math.floor(q.clear)} mm of air at the closest point.</div>`; if (q.over > 0 && !bad) t += `<p class="note">The bulb hangs ${Math.round(q.over)} mm below the rim, so you will see it.</p>`; $('#fitMsg').innerHTML = t;
-  $('#moldMsg').innerHTML = `<div class="ok">${F.sec.length === 1 ? 'One piece in front' : F.sec.length + ' pieces around'}${P.kind === 'wall' ? ', and a flat slab behind with the pouring hole' : ''}. Check the parting lines against a trial cast.</div>` + (F.soft > .8 ? `<p class="note">Softened to release: up to ${F.soft.toFixed(1)} mm, on ${F.softPct.toFixed(1)}% of the surface. More parts would keep more of the shape.</p>` : ''); if (bs) { const j = L.standFit(F, B); let m = 0; for (let i = 0; i < B.N; i++) m += B.r[i] / B.N; let t = !j.ok ? '<div class="warn">Joint check failed. Review opening, clearance and socket size.</div>' : `<div class="ok">${B.seat ? `The shade drops ${B.dep} mm into the body and lifts straight off.` : `Lower the shade over ${j.lugs} lugs, then turn it 45°. The lugs retain ${Math.round(j.held)} mm of rim.`} Assembled height ${Math.round(B.total)} mm.</div>`; if (m / B.total < .15) t += '<div class="warn">The foot is narrow for this height, so the lamp could tip. Widen the foot or lower the body.</div>'; if (B.soft > .8) t += `<p class="note">The body was softened to release: up to ${B.soft.toFixed(1)} mm.</p>`; const valid = j.ok;
-    t += '<div class="'+(valid?'note':'warn')+'">Minimum clearance ' + j.min.toFixed(2) + ' mm in the model. ' + (valid?'Gauge the joint after firing.':'Adjust the opening or the base before export.') + '</div>';
-    $('#jointMsg').innerHTML = t; $('#moldMsg').innerHTML += `<div class="ok">Porcelain body: ${B.sec.length} pieces around and a cap on top${B.seat ? '' : '. The side pieces shape the collar and its lugs'}.</div>`; }
-  const jointBad = bs && !L.standFit(F,B).ok;
-  $('#alert').textContent = bad ? 'The bulb does not fit. See Assembly.' : jointBad ? 'Check the joint in Assembly.' : '';
-  $('#alert').hidden = !bad && !jointBad; }
+  $('#dims').innerHTML = `<b>${bs ? B.seat ? 'Resting seat' : 'Twist lock · 45°' : 'One piece'}</b><br>${Math.round(FIT.power.modelHeight)} × ${Math.round(w * 2)}${P.kind === 'wall' ? ' × ' + Math.round(depthNow + 3) : ''} mm ${!bs && FIT.power.dc?"with plinth":"fired"}<br>≈ ${gr(g)}${bs ? ' + ' + gr(bw) : ''} porcelain<br>${bs ? n + ' + ' + (B.sec.length + 1) : n} mold parts<span id="costHost"></span>`; const q = FIT, L2 = L.BULBS[P.bulb]; press('#bulbs', P.autoBulb ? 'auto' : P.bulb);
+  DuoPower.report($,F,B,q,L2);
+}
+
+
+
+
+
 let weight = 0, weightB = 0;
 
 // click on the lamp with a tool
 let down = null; cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }); cv.addEventListener('pointerup', e => { if (!tool || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || !shown) return; const r = cv.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam); const h = rc.intersectObject(shown.getObjectByName('skin'))[0]; if (!h) return; const p = shown.worldToLocal(h.point.clone()), y = cl(p.y / F.H), T = L.SPOTS[tool]; P.spots.push({ type: tool, th: Math.round(Math.atan2(p.x - F.cx(y), p.z - F.cz(y)) * 180 / Math.PI), h: +y.toFixed(3), size: T[1], mm: T[2] }); sel = P.spots.length - 1; touch(); drawSpots(); commit(); });
 // tabs
-$$('.tabs button').forEach(b => b.addEventListener('click', () => { $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.pane').forEach(p => { p.hidden = p.id !== 'pane-' + b.dataset.tab; }); drawProf(); if (b.dataset.tab !== 'hand' && tool) { tool = null; press('#tools', ''); cv.style.cursor = ''; } $('.scroll').scrollTop = 0;
-  if(b.dataset.tab==='fix' && onBody() && view!=='apart') setView('apart');
+$$('.tabs button').forEach(b => b.addEventListener('click', () => { $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.pane').forEach(p => { p.hidden = p.id !== 'pane-' + b.dataset.tab; }); $('.scroll').scrollTop=0; drawProf(); if (b.dataset.tab !== 'hand' && tool) { tool = null; press('#tools', ''); cv.style.cursor = ''; } $('.scroll').scrollTop = 0;
+  if(b.dataset.tab==='electric') setView('inside');
+  else if(b.dataset.tab==='fix' && (onBody()||P.powerSystem==='dc24') && view!=='apart') setView('apart');
   else if(b.dataset.tab==='light') setView('lit');
   else if(['form','base','hand'].includes(b.dataset.tab) && !['day','lit'].includes(view)) setView(assembledView);
    }));
@@ -423,20 +479,36 @@ let tR = null; $('#six').addEventListener('click', async () => { const host = $(
 // ---------- cost and export ----------
 PCOST.mount(() => { if (!F) return []; const f = L.build(P, { cell: 4, print: 1 }); return [{ parts: onBody() ? [{ name: 'shade', mesh: L.positive(f) }, { name: 'porcelain body', mesh: L.standMesh(L.stand(f, { print: 1 }), 1) }] : [{ name: 'lamp', mesh: L.positive(f) }] }]; });
 let dl = null; (async () => { try { dl = (window.claude && window.claude.use) ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } if (!dl) dl = { save: async ({ filename, data }) => { const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } }; })();
-const bodyText = (f, b) => `\n\nPORCELAIN BODY\n${P.bH} mm tall, wall ${P.bWall} mm, about ${(weightB / 1000).toFixed(1)} kg. Shade and body together: ${Math.round(b.total)} mm.\nMold: ${b.sec.length} side pieces and a cap. Open the cap first, straight up, then pull the sides away.\n1. Pour through the open foot, which stands on top while casting. Let it stand longer than the shade: the wall is thicker. Cut the spare off at the small step.\n2. Cut the ${L.HOLDS[P.bHold][1]} mm hole in the top along the shallow mark. ${P.bHold === 'nipple' ? 'It takes an M10 x 1 threaded tube with the E27 holder on top.' : 'The E27 holder sinks in and rests on its shade ring.'} Cut the 10 mm cable hole low at the back along its mark, and put a rubber grommet in it.\n${b.seat ? `3. The shade's foot stands in a seat ${b.dep} mm deep, with ${P.bGap} mm of play all around (fired).` : `3. Twist lock: the spare of the shade has the outline of the opening, with ${L.notches(f.sec).length} notches. Cut along it exactly and clean the edge. Lower the shade over the lugs of the body, then turn it an eighth of a turn. Nominal play ${P.bGap} mm. Entry ${L.standFit(f,b).entry.toFixed(2)} mm, neck ${L.standFit(f,b).neck.toFixed(2)} mm and axial clearance ${L.standFit(f,b).axial.toFixed(2)} mm at the modeled fired size.`}\n4. Keep the shade and base from the same export. Automatic parting and lug positions can vary with resolution. For a good fit, cast both from the same batch of slip, dry them together, and try the joint when they are bone dry.\n5. Support each part separately for the trial firing. Measure the fired joint before testing assembly. Do not force the fit.\n6. Fire one test pair before a series. If the joint is too tight or too loose, change the play and print the body again. The shade can stay.\n7. Earth every metal part that can be touched, and keep the cable from pulling on the lamp holder with a cord grip.`;
-const readme = (f, c, n, bs) => { const w = P.kind === 'wall', B = f.back, b = L.BULBS[P.bulb]; return `LUCERNA DUO · ${P.name}\n${KIND[P.kind]} lamp, ${bs ? 'the shade is ' : ''}${P.height} mm tall after firing, about ${(weight / 1000).toFixed(1)} kg\n\nThe print is ${(1 / (1 - P.shrink / 100)).toFixed(3)} times larger than the fired lamp (${P.shrink}% shrinkage). STL files are in mm, Z up.\nFired wall: ${P.wall} mm. Cast wall: about ${(P.wall / (1 - P.shrink / 100)).toFixed(1)} mm.\n\nMOLD\n${n} parts. Review parting lines with your mold maker before tooling.\n${w ? 'Pour through the opening in the flat back. After casting, cut the pouring collar off flush with the back, and cut the two keyholes along the shallow marks.' : 'Pour through the bottom. After casting, cut the spare off at the small step.' + (P.marks ? ' The ridges on the spare show where the mold parts meet.' : '')}${P.openT || P.openB ? '\nCut the closed caps off at the small step.' : ''}${P.op !== 'none' || P.spots.some(s => s.type === 'hole') ? '\nThe openings are marked as shallow recesses. Cut them out when the clay is leather hard.' : ''}${P.kind === 'hang' && !P.openT ? `\nCut the raised disc off the top: it leaves the ${L.CABLE[P.cable][1]} mm hole for the cable fitting.` : ''}${bs ? bodyText(f, bs) : ''}\n\nLIGHT\n${b[0]}${/E27|E14/.test(b[0]) ? ', at most 8 W, LED only' : ''}. ${Math.floor(FIT.clear)} mm of air at the closest point.\n${w ? `\nHANGING SYSTEM (all sizes after firing)\n1. Metal plate: 2 mm steel, laser cut from wall-plate.dxf (layer CUT), folded 90 degrees forward along the layer BEND line, inside radius 2 mm. Powder coat or stainless.\n2. Two M4 x 12 press-in studs, flat on the wall side, ${B.s} mm apart. On each stud: a silicone sleeve (outside 6 mm), then a 14 mm washer and a cap nut, leaving ${(P.wall + 2.5).toFixed(1)} mm between plate and washer.\n3. The plate fixes to a wall box with screws 60 mm apart (fits Chinese 86 boxes and European round boxes), plus one screw at the top. The cable comes through the 20 mm hole; put a rubber grommet in it.\n4. ${B.plate.tab ? 'The E27 holder stands on the folded tab, through the 10.5 mm hole (M10 x 1 nipple).' : 'The LED module screws to the plate.'}\n5. Connect the earth wire to the 4.3 mm hole.\n6. Stick two silicone pads, 3 mm thick, low on the back of the porcelain. They keep the lamp 3 mm off the wall, level, and let warm air out.\n7. Hook the lamp on: large holes over the washers, then let it slide down ${L.PL.drop} mm. The left and right slots differ in width, so small firing differences do not matter. To change the bulb, lift it and take it off.\n\nCheck the fired lamp against fixing-drawing.svg (print it at 100%) before ordering plates for a series.\n` : ''}\nSAFETY\nThis is a design aid, not a certificate. Have an electrician check the first lamp. Lamps sold in Europe need CE marking, and lamps sold in China need to meet the Chinese rules (ask about CCC).\nNothing in this file has been test printed, cast or hung yet.\n`; };
+function workshop(f,bs,fit,ceramic,files){
+  const file=(name,data)=>{files[name]=fflate.strToU8(data);};
+  file('README.txt',DuoPower.notes(f,bs,fit,ceramic));
+  if(bs)file('joint-fired-1to1.svg',DuoPower.jointSheet(f,bs));
+  if(!ceramic&&fit.power.dc){
+    file('hardware/service-hatch-1to1.svg',DuoPower.hatchSheet(fit.power));
+    file('hardware/24V-section-1to1.svg',DuoPower.elevation(f,bs,fit.power));
+  }
+}
+
 $('#export').addEventListener('click', async () => { const btn = $('#export'), msg = $('#exMsg'), say = (c, t) => { msg.innerHTML = ''; const d = document.createElement('div'); d.className = c; d.textContent = t; msg.append(d); }; btn.disabled = true; $('.side').inert = $('.mast').inert = true; try { const w = P.kind === 'wall', files = {}, nm = P.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'lamp', tick = () => new Promise(r => setTimeout(r, 30));
     say('note', 'Building the print file…'); await tick(); const cell = exportPitch(P), f = L.build(P, { cell, print: 1 }), m = L.positive(f), c = L.check(f, m); if (c.badPct > 0) throw { message: 'the finished mesh still caught in the mold, so nothing was saved. Move a slider a little and try again.' };
     const bs = onBody() ? L.stand(f, { print: 1 }) : null, bm = bs && L.standMesh(bs, 1); if (bs && (L.standCheck(bs, bm).badPct > 0 || !L.standFit(f, bs).ok)) throw { message: 'The base or joint failed the fit or mold check. Review Assembly and Mold before exporting.' };
+    const ceramic=$('#ceramicOnly').checked, fit=L.fit(f,bs,L.shade(f));
+    if(fit.power.jointErrors.length)throw Error(fit.power.jointErrors.join(' '));
+    if(!ceramic&&!fit.passes)throw Error(fit.power.errors.join(' ')+' Review Power or select Ceramic study only.');
     files[nm + (bs ? '-shade' : '') + '-print.stl'] = L.stl(m, P.name); if (bs) files[nm + '-body-print.stl'] = L.stl(bm, P.name + ' body'); let parts = f.sec.length + (w ? 1 : 0); if ($('#x-mold').checked) { say('note', 'Building the mold parts…'); await tick(); L.molds(f, m, (q, i) => { files[`mold/${nm}-mold-${i + 1}-of-${parts}${q.name === 'back slab' ? '-back-slab' : ''}.stl`] = L.stl(q, q.name); }); if (bs) L.standMolds(bs, bm).forEach((q, i, a) => { files[`mold-body/${nm}-body-mold-${i + 1}-of-${a.length}${i === a.length - 1 ? '-cap' : ''}.stl`] = L.stl(q, q.name); }); }
-    files[nm + '-settings.json'] = fflate.strToU8(JSON.stringify({ lucerna: 1, params: P }, null, 1)); files['README.txt'] = fflate.strToU8(readme(f, c, parts, bs));
-    if ($('#x-pic').checked) { say('note', 'Taking pictures…'); await tick(); const v0 = view, previous = assembledView; for (const v of ['lit', 'day', ...(bs ? ['apart'] : []), 'parts', ...(w ? ['back'] : [])]) { setView(v); camReset = true; draw(F, S, FIT); R.render(sc, cam); files[`pictures/${nm}-${{ lit: 'lit', day: 'daylight', parts: 'mold-lines', back: 'back', apart: 'apart' }[v]}.png`] = fflate.strToU8(atob(cv.toDataURL('image/png').split(',')[1]), true); } camReset = true; setView(v0); assembledView = previous; }
+    files[nm + '-settings.json'] = fflate.strToU8(JSON.stringify({ lucerna: 1, params: P }, null, 1)); workshop(f,bs,fit,ceramic,files);
+    if (!ceramic && $('#x-pic').checked) { say('note', 'Taking pictures…'); await tick(); const v0 = view, previous = assembledView; for (const v of ['lit', 'day', ...(bs||fit.power.dc ? ['apart','inside'] : []), 'parts', ...(w ? ['back'] : [])]) { setView(v); camReset = true; draw(F, S, FIT); R.render(sc, cam); files[`pictures/${nm}-${{ lit: 'lit', day: 'daylight', parts: 'mold-lines', back: 'back', apart: 'apart', inside: 'inside' }[v]}.png`] = fflate.strToU8(atob(cv.toDataURL('image/png').split(',')[1]), true); } camReset = true; setView(v0); assembledView = previous; }
     say('note', 'Packing…'); await tick(); const z = fflate.zipSync(files, { level: 3 }); if (!dl) { say('warn', 'Downloads are not available in this view. Open Duo in your browser to save the files.'); return; } await dl.save({ filename: nm + '.zip', data: new Blob([z], { type: 'application/zip' }) }); say('ok', `Saved ${nm}.zip, ${(z.length / 1e6).toFixed(1)} MB. Check the fired fit on a trial cast.`); } catch (e) { say('warn', e && e.code === 'declined' ? 'Download cancelled.' : 'Export stopped: ' + ((e && e.message) || e)); } finally { btn.disabled = false; $('.side').inert = $('.mast').inert = false; } });
 $('#snap').addEventListener('click', async () => { R.render(sc, cam); if (!dl) { $('#snapMsg').textContent = 'Downloads are not available in this view.'; return; } try { const b = await new Promise(r => cv.toBlob(r, 'image/png')); await dl.save({ filename: (P.name.replace(/[^\w\- ]+/g, '').trim() || 'lamp') + '.png', data: b }); } catch (e) { } });
 
 function fromSettings(o) {
   if (!o || o.kind!=='table' || !Array.isArray(o.prof) || o.prof.length!==7 || !o.prof.every(Number.isFinite)) throw new Error('Choose table lamp settings.');
   const q=full(o.name||'Table lamp',o);
+  if(o.powerSystem==null)q.powerSystem='socket';
+  if(!['socket','dc24'].includes(q.powerSystem))throw Error('Unknown power system');
+  if(!Object.hasOwn(L.HOLDS,q.socketMount))q.socketMount='nipple';
+  if(q.powerSystem==='dc24')q.bHold='nipple';
+  else q.socketMount=q.bHold;
   for(const [k,v] of Object.entries(inp)){
     if(!Number.isFinite(q[k])) throw new Error('Check '+k);
     q[k]=cl(q[k],+v.el.min,+v.el.max);

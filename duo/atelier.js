@@ -145,7 +145,10 @@ window.atelierAdapter={
    parts.push(part('Porcelain base',body.mesh(),1,axis(0,b.cx,b.cz)));
  }
 
- return packet(q,parts,'Fired study with an estimated shade wall.'+(b?' The base is a solid envelope.':'')+' Decorative light cutouts, wiring and fittings are excluded. Use the studio export for print masters.');
+ const fit=L.fit(f,b,m), power=fit.power;
+ const label=power.dc?'24 V DC':'Socket';
+ const check=fit.passes?'Modeled fit only. Trial required.':power.jointErrors.concat(power.errors).join(' ');
+ return packet(q,parts,label+' · '+check+' Fired study with an estimated shade wall.'+(b?' The base is a solid envelope.':'')+' Decorative light cutouts, wiring and fittings are excluded. Use the studio export for print masters.');
 
     },
     restore(settings){const q=copy(settings); window.LUX.open(q);

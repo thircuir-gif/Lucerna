@@ -22,13 +22,19 @@ for v in vendors:
     assert f'src="vendor/{v}.js"' in html
     html=html.replace(f'src="vendor/{v}.js"', f'src="../../vendor/{v}.js"')
 write(dest/'index.html',html)
-for f in ['engine.js','studio.js','atelier.js']:write(dest/f,(source/f).read_text())
+for f in ['engine.js','power.js','studio.js','atelier.js']:write(dest/f,(source/f).read_text())
 for file,anchor,entry in [
     ('main.js',"['Lucerna','Lucerna',"," ['lucerna-duo','Lucerna Duo','Porcelain table lamps'],"),
     ('desk.js',"Lucerna:['Objects',"," 'lucerna-duo':['Objects','M8 22C7 13 13 5 21 5S35 13 34 22ZM17 25Q20 31 14 37H28Q22 31 25 25Z'],"),
-    ('production.js',"'Lucerna':","      'lucerna-duo':'Gauge the fired opening on a trial cast. Check the seat or twist lock, cable path and socket fit before a series.',")]:
+    ('production.js',"'Lucerna':","      'lucerna-duo':'Gauge the fired opening on a trial cast. Test the fired seat or 45° joint and confirm cable, service access and hardware fit in Duo before a series.',")]:
     p=web/file
     s=p.read_text()
+    if file=='production.js':
+        previous='Check the seat or twist lock, cable path and socket fit before a series.'
+        updated='Test the fired seat or 45° joint and confirm cable, service access and hardware fit in Duo before a series.'
+        if previous in s:
+            s=s.replace(previous,updated)
+            write(p,s)
     if entry not in s:
         assert "'lucerna-duo'" not in s
         line,=[l for l in s.splitlines() if anchor in l]

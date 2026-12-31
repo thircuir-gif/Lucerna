@@ -2370,11 +2370,8 @@ const LUC = (() => {
     if (P.kind === 'hang') { const y = H - hold - 4; return { name, d, l, hold, mod, top: y, dir: -1, x: 0, z: 0, c: [0, mod ? y - l - 12 : y - l + d / 2, 0] }; }
     if (P.kind === 'wall') { const y0 = mod ? B.plate.modY : B.plate.bot + PL.t + hold; return { name, d, l, hold, mod, top: y0, dir: 1, x: B.x, z: mod ? 14 : B.plate.z - PL.gap, c: mod ? [B.x, y0, 26] : [B.x, y0 + l - d / 2, B.plate.z - PL.gap] }; }
     const up = P.base && P.kind === 'table' ? (twisted(P) ? 14 + P.wall : 0) - (P.bHold === 'sunk' && !mod ? 34 : 0) : 8; return { name, d, l, hold, mod, top: hold + up, dir: 1, x: 0, z: 0, c: [0, mod ? up + l + 14 : hold + up + l - d / 2, 0] }; }
-  function fit(f) {
-    const P = f.P, wl = P.kind === 'wall', b = bulbAt(P, f.back), h0 = cl(b.c[1] / f.H); if (!wl) { b.x = f.cx(h0) * (P.kind === 'hang' ? 0 : 1) + (P.kind === 'hang' ? f.cx(1) : 0); b.z = P.kind === 'hang' ? f.cz(1) : f.cz(0); if (P.kind !== 'hang') b.x = f.cx(0); b.c = [b.x, b.c[1], b.z]; } let m = 1e9; const lo = Math.min(b.top, b.c[1]), hi = Math.max(b.top, b.c[1]), hd0 = b.dir > 0 ? b.top - b.hold : b.top, hd1 = b.dir > 0 ? b.top : b.top + b.hold, sr = b.mod ? 12 : b.d / 2;
-    for (let j = 0; j < f.nB; j += 2) { const h = f.rows[j].h, y = h * f.H, x = f.cx(h), z = f.cz(h); for (let i = 0; i < f.N; i += 3) { const r = f.r[j * f.N + i], X = x + r * Math.sin(f.A[i]) - b.x, Z = z + r * Math.cos(f.A[i]) - b.z, dy = y - b.c[1]; let d = Math.hypot(X, dy, Z) - sr; const rad = Math.hypot(X, Z); if (!b.mod) { if (y > lo && y < hi) d = Math.min(d, rad - Math.min(sr, 15)); if (y > hd0 + (P.kind === 'hang' || wl ? 0 : 14) && y < hd1 - (P.kind === 'hang' ? 14 : 0)) d = Math.min(d, rad - 24); } if (d < m) m = d; } }
-    const clear = m - P.wall, open = wl ? 2 * f.back.a : P.openFull ? 2 * Math.min(...f.r.subarray(0, f.N)) - 2 * P.wall : P.openD, over = P.kind === 'hang' && b.c[1] - sr < 0 ? sr - b.c[1] : 0;
-    return { bulb: b, clear, open, passes: wl ? f.back.fits : open >= b.d + 4 || (P.openT && P.kind !== 'hang' && 2 * f.r[(f.nB - 1) * f.N] - 2 * P.wall > b.d + 4), over };
+  function fit(f, stand, shell) {
+    return LUC.powerFit(f,stand,shell,bulbAt(f.P,f.back));
   }
 
   function stl(m, name) { const p = m.positions, K = new Uint32Array(m.indices.length); let used = 0; { const I0 = m.indices, eq = (a, b) => p[a * 3] === p[b * 3] && p[a * 3 + 1] === p[b * 3 + 1] && p[a * 3 + 2] === p[b * 3 + 2]; for (let t = 0; t < I0.length; t += 3) if (!eq(I0[t], I0[t + 1]) && !eq(I0[t + 1], I0[t + 2]) && !eq(I0[t], I0[t + 2])) { K[used++] = I0[t]; K[used++] = I0[t + 1]; K[used++] = I0[t + 2]; } } const I = K.subarray(0, used), n = I.length / 3, B = new ArrayBuffer(84 + n * 50), D = new DataView(B), u = new Uint8Array(B); for (let i = 0; i < Math.min(79, name.length); i++) u[i] = name.charCodeAt(i) & 127; D.setUint32(80, n, true); let o = 84;
@@ -2665,3 +2662,166 @@ const BRIDGE = (() => {
   function start(k, rnd) { const T = FAM_TUNE[k] || {}, j = (a, b) => a + rnd() * (b - a), r2 = v => +v.toFixed(2), pick = (q, a, b) => T[q] === 0 ? 0 : r2(j(...(T[q] || [a, b]))); return { kind: 'free', fam: k, height: 320, width: 230, depthRatio: 1, fN: Math.round(pick('fN', 2, 5)), fThick: pick('fThick', .35, .65), fSpread: pick('fSpread', .35, .7), fBlend: pick('fBlend', .3, .65), fVar: pick('fVar', .2, .6), wander: pick('wander', 0, .3), fTwist: T.fTwist === 0 || rnd() < .6 ? 0 : Math.round(j(-140, 140)), fTaper: T.fTaper ? pick('fTaper') : 0, lean: 0, leanDir: 0, seed: 1 + Math.floor(rnd() * 98) }; }
   return { roomy, GOOD, start, table, toLamp, toForm, body, freeBody, bodyOf, FREE, TO_FORM };
 })();
+
+// All electrical dimensions are actual millimetres. These are prototype allowances,
+// never values to multiply by clay shrinkage or use as a thermal rating.
+LUC.powerDefaults = {
+  ledD: 32.5, ledH: 4, coolerD: 34, coolerH: 18, postH: 32,
+  watts: 1.2, driverW: 20, leadD: 3, bendR: 10, fitBudget: 0.5
+};
+LUC.powerFit = function (f, stand, shell, legacy) {
+  const P=f.P, dc=P.powerSystem==='dc24', L=LUC, b=P.base?(stand||L.stand(f)):null;
+  const two=!!b, hw={...L.powerDefaults,...P}, x=f.cx(0), z=f.cz(0);
+  const deck=two?b.deck:dc?44:0, mount=two?b.deckY-deck:0;
+  const open=P.openD, margin=hw.fitBudget, errors=[], jointErrors=[];
+  const joint=two?L.standFit(f,b):null;
+  const issue=(bad,msg)=>{ if(bad) errors.push(msg); };
+  const jointIssue=(bad,msg)=>{ if(bad) jointErrors.push(msg); };
+  // The opening and the measured clearances have to survive the specified
+  // combined mismatch of both fired pieces. This is a design input.
+  if(two){
+    jointIssue(!joint.ok,'Review the rim, lug capture and mounting land.');
+    jointIssue(joint.min<=margin,'Radial play is consumed by the fit allowance. Increase play or improve the measured tolerance.');
+    if(!b.seat){
+      jointIssue(joint.axial<=margin,'The axial gap is smaller than the fit allowance.');
+      jointIssue(joint.rim<=margin,'The shade rim is too narrow at a slot.');
+    }
+  }
+  // A single-piece shade seats on an independent low-voltage plinth. The rear
+  // cord goes through the plinth, never between the porcelain and tabletop.
+  const exitY=13, diskY=1, diskT=2, gripLength=12;
+  const bodyWall=two?P.bWall:3, top=deck+mount;
+  const postBase=mount, radiatorY=mount+hw.postH, ledY=radiatorY+hw.coolerH;
+  const bulb=dc ? {name:'24 V DC LED cartridge',mod:true,dc:true,dir:1,x,z,d:hw.ledD,l:hw.ledH,
+    top:ledY+hw.ledH,hold:0,c:[x,ledY+hw.ledH*.85,z]} : legacy;
+  if(!dc){bulb.x=x;bulb.z=z;bulb.c[0]=x;bulb.c[2]=z;}
+  const sections=[];
+  function section(name,d,lo,hi){ sections.push({name,d,lo,hi}); }
+  if(dc){
+    section('Keyed post',18,postBase,radiatorY);
+    section('Carrier',hw.coolerD,radiatorY,ledY);
+    section('LED trim',hw.ledD,ledY,ledY+hw.ledH);
+  } else if(bulb.mod){
+    // Match the Ø70 × 16 cylinder, including its offset from the emissive point.
+    section('LED disc',bulb.d,bulb.c[1]-14-bulb.l,bulb.c[1]-14);
+  } else {
+    section('Holder',42,bulb.top-bulb.hold,bulb.top);
+    // A conservative envelope also covers the tapered bulb neck.
+    section('Bulb',bulb.d,bulb.top,bulb.c[1]+bulb.d/2);
+  }
+  const through=Math.max(...sections.map(r=>r.d)), gate=(open-through)*.5;
+  issue(gate<2+margin,'Bottom opening too small. Use at least Ø'+Math.ceil(through+4+2*margin)+' mm for straight insertion.');
+  // Sweep each round section along the insertion axis from below. Every lower
+  // ring must clear it, even if the ring clears the final static position.
+  // A conservative inscribed polygon bound includes the shade's lean, chord
+  // sag and estimated local slip thickness. Rotation leaves these bounds intact.
+  const skin=shell||L.shade(f);
+  let clear=Infinity, limiting='', minAt=0, prevR=Infinity, prevH=0, prevT=P.wall;
+  let lugR=0, collar=Infinity;
+  if(two&&!b.seat)b.rows.forEach((y,j)=>{
+    if(y>b.H) for(let i=0;i<b.N;i++)lugR=Math.max(lugR,b.r[j*b.N+i]);
+  });
+  const chord=Math.cos(Math.PI/f.N);
+  for(let j=0;j<f.nB;j++){
+    const h=f.rows[j].h,y=f.H*h;
+    let r=Infinity,t=P.wall;
+    for(let i=0;i<f.N;i++){
+      r=Math.min(r,f.r[j*f.N+i]);
+      t=Math.max(t,skin.thick[j*skin.nc+i]);
+    }
+    r=r*chord-Math.hypot(f.cx(h)-x,f.cz(h)-z);
+    const R=Math.min(r,prevR),T=Math.max(t,prevT);
+    // The lugs enter through the matching slots, then sweep under the
+    // interior wall as the shade turns. Bound the sweep by its outer radius.
+    if(lugR){
+      const radial=R-lugR,dy=Math.max(0,prevH-mount);
+      collar=Math.min(collar,(dy?Math.hypot(Math.max(0,radial),dy):radial)-T);
+    }
+    for(const k of sections){
+      const radial=R-k.d/2, dy=Math.max(0,prevH-k.hi);
+      const free=(dy?Math.hypot(Math.max(0,radial),dy):radial)-T;
+      if(free<clear){clear=free;limiting=k.name;minAt=prevH;}
+    }
+    prevR=r;prevH=y;prevT=t;
+  }
+  if(lugR){
+    joint.collar=collar;
+    jointIssue(!(collar>margin),'A tab may catch the shade wall during the turn. Try the resting seat.');
+  }
+  const topGap=P.height-Math.max(...sections.map(k=>k.hi))-(P.openT?0:P.wall);
+  if(topGap<clear){ clear=topGap; limiting='Crown';minAt=P.height; }
+  issue(!(clear>=2+margin),limiting+' has insufficient room along the insertion path. Reduce its size or reshape the shade.');
+  const rimRoom=Math.min(...f.r.subarray(0,f.N))-open*.5;
+  issue(rimRoom<P.wall+margin,'The bottom rim needs more material around the opening.');
+  const holderBottom=deck+bulb.top-bulb.hold;
+  let lowest=Infinity, rear=0, minBase=Infinity, runRadius=Infinity;
+  // Check the complete support ring and plate, plus a wall thickness above
+  // the ring to allow for inclined sides at the heel. Leave a radial reserve
+  // for the bonded support and any additional variation after firing.
+  const N=f.N, outer=two?b.r:f.r;
+  const plinth=Math.min(...f.r.subarray(0,N))*chord;
+  const meanRadius=outer.subarray(0,N).reduce((a,v)=>a+v,0)/N;
+  // The pour spare steps inward by 1.2 print mm at the trim line.
+  const step=two?1-1.2/(b.k*meanRadius):1;
+  for(let i=0;i<N;i++){
+    let r=outer[i]*step;
+    if(two)for(let j=1;j<b.rows.length&&b.rows[j]<=diskY+diskT+4+bodyWall+b.cell;j++) r=Math.min(r,b.r[j*N+i]);
+    const coverR=r*chord-bodyWall-margin-3;
+    lowest=Math.min(lowest,coverR);
+    if(!two)minBase=Math.min(minBase,r-bodyWall);
+  }
+  // Use the inscribed circle. A radial inset of a fluted outline can
+  // still foul a sloping wall. Round down to the nearest half millimetre.
+  lowest=Math.floor(lowest*2)/2;
+  const boltR=lowest-5;
+  if(two){
+    for(let j=0;j<b.rows.length;j++){
+      const y=b.rows[j];
+      if(y>b.H-1)break;
+      for(let i=0;i<N;i++)minBase=Math.min(minBase,b.r[j*N+i]-bodyWall);
+    }
+    const row=Math.max(0,b.rows.findIndex(y=>y>=exitY));
+    rear=b.r[row*N+Math.round(N/2)%N];
+    for(let j=0;j<b.rows.length;j++){
+      if(Math.abs(b.rows[j]-exitY)>7+b.cell)continue;
+      for(let k=-1;k<=1;k++) runRadius=Math.min(runRadius,b.r[j*N+Math.round(N/2)+k]-bodyWall);
+    }
+  } else {
+    rear=plinth;runRadius=rear-bodyWall;
+  }
+  const recess=two&&b.seat?b.dep:0;
+  const under=top-bodyWall, wireTop=exitY+hw.bendR;
+  // Envelope for insulated termination, keyed gland, cable bend and a
+  // removable cover. The feedthrough and its retainer stay on the fixed deck.
+  const plugH=10, retainer=4, entryLength=bodyWall+2;
+  const slack=under-retainer-plugH-wireTop-hw.leadD/2;
+  const minHeight=Math.ceil(wireTop+hw.leadD/2+margin+plugH+retainer+bodyWall+recess-mount);
+  if(dc){
+    issue(two&&P.bHold!=='nipple','Select the Ø11 feedthrough for 24 V.');
+    issue(Object.keys(L.powerDefaults).some(k=>!Number.isFinite(hw[k])||hw[k]<=0),'Use positive component dimensions and power ratings.');
+    issue(hw.driverW<hw.watts,'The external supply rating is below the selected LED load.');
+    issue(hw.coolerD<hw.ledD,'The carrier must support the full LED body.');
+    issue(hw.coolerD<30||hw.coolerH<16,'Allow room for the recess and cable behind the LED.');
+    issue(hw.leadD>4,'Choose a smaller lead or revise the feedthrough and cable grip.');
+    issue(slack<margin,'Raise the base to at least '+minHeight+' mm for the connector and cable bend.');
+    issue(runRadius<gripLength+2+hw.bendR+hw.leadD/2+margin,'The cable grip and bend need a wider foot.');
+    issue(lowest<18+margin||minBase<12+margin,'Increase the foot or waist for service access.');
+    issue(!two&&rimRoom<6,'Allow a 6 mm support ring below the one-piece shade.');
+    issue(two&&joint.holderLand<5+margin,'Increase the neck for the retaining washer.');
+    issue(!Number.isFinite(clear+gate+slack+minBase+runRadius),'Invalid component dimensions.');
+  } else {
+    if(!bulb.mod&&two){
+      issue(holderBottom<0,'Recessed holder extends '+(-holderBottom).toFixed(1)+' mm below the table. Raise the base or use a top mount.');
+      issue(holderBottom>=0&&holderBottom<exitY+hw.bendR+6,'Insufficient space below the socket for the cable bend, grip and bottom protection.');
+      issue(P.bHold==='sunk'&&minBase<24+margin,'The recessed socket needs a wider base.');
+    }
+    issue(!two,'This single shell has no independent socket support or cable route. Choose 24 V or add a base.');
+    issue(bulb.mod,'This legacy disc has no specified mount or matched power supply. Choose the 24 V cartridge.');
+  }
+  const power={dc,deck,top,postBase,radiatorY,ledY,exitY,diskY,diskT,entryLength,gripLength,
+    leadD:hw.leadD,bendR:hw.bendR,rear,under,retainer,plugH,boltR,lowest,plinth,sections,through,gate,
+    slack,minHeight,holderBottom,limiting,minAt,margin,joint,errors,jointErrors,
+    inputA:hw.watts/24,supplyA:hw.driverW/24,modelHeight:deck+P.height,
+    ok:!errors.length&&!jointErrors.length};
+  return {bulb,clear,open,over:0,passes:power.ok,power};
+};
