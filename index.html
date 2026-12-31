@@ -2417,7 +2417,7 @@ const LUC = (() => {
     mist: ['Mountains in mist', null, (d, y, s, sz, gap, R) => { // four ranges that echo their own crest and fade downwards into mist; the sky stays smooth
       const q = R / sz, N = (f, z) => noise(Math.sin(d) * q * f + s, Math.cos(d) * q * f, z), mm = 1 / sz; let i = -1, h = 0; for (let k = 0; k < 4; k++) { const pk = (f, z) => .55 - 1.5 * Math.abs(N(f, z)), r = .66 - k * .165 + .2 * pk(2 + k * .25, k * 7.3 + s) + .075 * pk(5.2, k * 3.1 + 40) + .016 * N(16, k + 80); if (y < r) { i = k; h = (r - y) * sz; } }
       if (i < 0) { const m = Math.hypot(Math.sin(d) * R * .999, (y - .86) * sz); return Math.cos(d) > 0 ? .5 * Math.exp(-(((m - .1 * sz) / 1.5) ** 2)) : 0; }
-      const far = .62 + .13 * i, g = gap * 1.7, w = Math.pow(.5 + .5 * Math.cos(Math.max(0, h - 1.2) / g * TAU), 1.3); return far * ss(0, 1.3, h) * (.5 * Math.exp(-h / (.1 * sz)) + .6 * w * Math.exp(-h / (.055 * sz))); }],
+      const far = .62 + .13 * i, depth = i / 3, g = gap * (1.36 + .34 * depth), fade = sz * (.78 + .22 * depth), w = Math.pow(.5 + .5 * Math.cos(Math.max(0, h - 1.2) / g * TAU), 1.3); return far * ss(0, 1.3, h) * (.5 * Math.exp(-h / (.1 * fade)) + .6 * w * Math.exp(-h / (.055 * fade))); }],
     image: ['Your picture', null],
   };
   const PN = 192, picCache = new Map();
@@ -2682,42 +2682,66 @@ const LUC = (() => {
   const M0 = (half, H) => half(H * .42);
   const bulbNeed = P => { const [, d, l] = BULBS[P.bulb] || BULBS.a60; return P.bulb === 'mod' ? { w: 78, h: 110, d, l } : { w: Math.max(d, 50) + 10, h: l + HOLD + 24, d, l }; }; // 12 mm of it is the lift to unhook
 
+  // Two triangles per quadrilateral. Reserve the upper bound once instead
+  // of growing millions of boxed indices alongside the finished STL bytes.
+  function indicesFor(quads) {
+    const data = new Uint32Array(quads * 6);
+    let at = 0;
+    return {
+      push(a, b, c, d, e, f) {
+        data[at++] = a; data[at++] = b; data[at++] = c;
+        if (d !== undefined) { data[at++] = d; data[at++] = e; data[at++] = f; }
+      },
+      finish() {
+        if (at > data.length) throw Error('Lamp index buffer exceeded');
+        return data.subarray(0, at);
+      }
+    };
+  }
   function meshOf(cols, rowsN, at) { // rows x cols grid to closed mesh; at(j,i) -> [x,y,z]
     const pos = new Float32Array(rowsN * cols * 3 + 6); let p = 0; for (let j = 0; j < rowsN; j++) for (let i = 0; i < cols; i++) { const v = at(j, i); pos[p++] = v[0]; pos[p++] = v[1]; pos[p++] = v[2]; }
-    const I = [], cc = cols; for (let j = 0; j < rowsN - 1; j++) for (let i = 0; i < cc; i++) { const a = j * cols + i, b = j * cols + (i + 1) % cols, c = a + cols, d = b + cols; I.push(a, b, d, a, d, c); }
+    const I = indicesFor(rowsN * cols), cc = cols; for (let j = 0; j < rowsN - 1; j++) for (let i = 0; i < cc; i++) { const a = j * cols + i, b = j * cols + (i + 1) % cols, c = a + cols, d = b + cols; I.push(a, b, d, a, d, c); }
     return { pos, I, n: p / 3 };
   }
   function positive(f) {
     const g = printGrid(f), { R, N, A } = g, nR = R.length, C = g.wall ? N + g.back.n - 1 : N; // the back's last column is the front's first
     const at = (j, i) => { const q = R[j]; if (i < N) return [q.cx + q.r[i] * Math.sin(A[i]), q.y, q.cz + (g.wall ? q.r[i] * Math.max(0, i === 0 || i === N - 1 ? 0 : Math.cos(A[i])) : q.r[i] * Math.cos(A[i]))]; return [g.back.xs[j][i - N], q.y, g.back.zs[j][i - N]]; };
-    const m = meshOf(C, nR, at), n = m.n, l = (nR - 1) * C; m.pos.set([R[0].cx, R[0].y, R[0].cz, R[nR - 1].cx, R[nR - 1].y, R[nR - 1].cz], n * 3);
+    const m = meshOf(C, nR, at), n = m.n, l = (nR - 1) * C;
+    // The wall closure has a flat back. A fan centre on that edge makes
+    // every triangle on the back half collinear after STL serialization.
+    const center = row => [row.cx, row.y, row.cz + (g.wall ? row.r[N >> 1] * .25 : 0)];
+    m.pos.set([...center(R[0]), ...center(R[nR - 1])], n * 3);
     for (let i = 0; i < C; i++) { const q = (i + 1) % C; m.I.push(n, q, i, n + 1, l + i, l + q); }
-    return { positions: m.pos, indices: new Uint32Array(m.I), grid: g, cols: C };
+    return { positions: m.pos, indices: m.I.finish(), grid: g, cols: C };
   }
 
   // ---------- plaster mold parts, matching the print ----------
-  function molds(f, pos) {
+  // Use the exact positive grid. Export each part as it is completed so the
+  // finer cavity never requires a second lamp or all raw blocks in memory.
+  function molds(f, pos, emit) {
+    let partIndex = 0;
+    const send = part => emit ? emit(part, partIndex++) : out.push(part);
     const g = pos.grid, { R, N, A, wall } = g, out = [], pw = f.P.plaster; let X = 0, Z = 0, ext = 0; for (const q of R) for (let i = 0; i < N; i += 3) { X = Math.max(X, Math.abs(q.cx + q.r[i] * Math.sin(A[i]))); Z = Math.max(Z, Math.abs(q.cz + q.r[i] * Math.cos(A[i]))); ext = Math.max(ext, Math.hypot(q.cx + q.r[i] * Math.sin(A[i]), q.cz + q.r[i] * Math.cos(A[i]))); }
     ext += pw; X += pw + 6; Z += pw;
     const hit = (cx, cz, s, c) => { if (!wall) { const b = cx * s + cz * c, q = cx * cx + cz * cz - ext * ext; return -b + Math.sqrt(b * b - q); } const tx = Math.abs(s) < 1e-9 ? 1e9 : ((s > 0 ? X : -X) - cx) / s, tz = c < 1e-9 ? 1e9 : (Z - cz) / c; return Math.min(tx, tz); };
     f.sec.forEach(([a, b, d], n) => {
       const cols = []; for (let i = a; i <= b; i++) cols.push(['f', i % (wall ? 1e9 : N)]);
       const L = R.length, C = cols.length, extra = [], ytop = R[L - 1].y + pw, yb = wall ? R[0].y - pw : null, seq = []; if (wall) seq.push([0, yb], [0, R[0].y - 4]); for (let j = 0; j < L; j++) seq.push([j, null]); seq.push([L - 1, R[L - 1].y + 4], [L - 1, ytop]);
-      const nR = seq.length, P2 = new Float32Array(nR * C * 6), I = []; let p = 0;
+      const nR = seq.length, P2 = new Float32Array(nR * C * 6), I = indicesFor(2 * (nR * C - 1)); let p = 0;
       for (const [j, y] of seq) { const q = R[j], inn = [], ou = []; for (const c of cols) { { const s = Math.sin(A[c[1]]), co = Math.cos(A[c[1]]), r = y === null ? q.r[c[1]] : 1e-4, t = hit(q.cx, q.cz, s, wall ? (Math.abs(co) < 1e-9 ? 0 : co) : co); inn.push([q.cx + r * s, y ?? q.y, q.cz + r * (wall ? (Math.abs(co) < 1e-9 ? 0 : co) : co)]); ou.push([q.cx + t * s, y ?? q.y, q.cz + t * (wall ? (Math.abs(co) < 1e-9 ? 0 : co) : co)]); } } for (const v of inn) { P2[p++] = v[0]; P2[p++] = v[1]; P2[p++] = v[2]; } for (const v of ou) { P2[p++] = v[0]; P2[p++] = v[1]; P2[p++] = v[2]; } }
       const w = 2 * C, id = (j, i, o) => j * w + (o ? C : 0) + i;
       for (let j = 0; j < nR - 1; j++) { for (let i = 0; i < C - 1; i++) { I.push(id(j, i, 0), id(j + 1, i + 1, 0), id(j, i + 1, 0), id(j, i, 0), id(j + 1, i, 0), id(j + 1, i + 1, 0)); I.push(id(j, i, 1), id(j, i + 1, 1), id(j + 1, i + 1, 1), id(j, i, 1), id(j + 1, i + 1, 1), id(j + 1, i, 1)); } I.push(id(j, 0, 0), id(j, 0, 1), id(j + 1, 0, 1), id(j, 0, 0), id(j + 1, 0, 1), id(j + 1, 0, 0)); I.push(id(j, C - 1, 0), id(j + 1, C - 1, 1), id(j, C - 1, 1), id(j, C - 1, 0), id(j + 1, C - 1, 0), id(j + 1, C - 1, 1)); }
       const T = nR - 1; for (let i = 0; i < C - 1; i++) { I.push(id(0, i, 0), id(0, i + 1, 0), id(0, i + 1, 1), id(0, i, 0), id(0, i + 1, 1), id(0, i, 1)); I.push(id(T, i, 0), id(T, i + 1, 1), id(T, i + 1, 0), id(T, i, 0), id(T, i, 1), id(T, i + 1, 1)); }
-      out.push({ name: 'part ' + (n + 1), dir: [Math.sin(d), 0, Math.cos(d)], positions: P2, indices: new Uint32Array(I) });
+      send({ name: 'part ' + (n + 1), dir: [Math.sin(d), 0, Math.cos(d)], positions: P2, indices: I.finish() });
     });
     if (wall) { // flat slab behind the lamp, with the pouring hole through it
       const B = g.back, C = B.n + 3, L = R.length, S = B.S, seq = [[-1, R[0].y - pw], [-1, R[0].y - 4]]; for (let j = 0; j < L; j++) seq.push([j, R[j].y]); seq.push([-2, R[L - 1].y + 4], [-2, R[L - 1].y + pw]);
-      const nR = seq.length, P2 = [], I = [], id = new Int32Array(nR * C * 2); let n = 0;
-      seq.forEach(([j, y], t) => { const q = R[j === -1 ? 0 : j === -2 ? L - 1 : j], x = j < 0 ? null : B.xs[j], xr = j < 0 ? q.cx : q.cx + q.r[N - 1]; for (let i = 0; i < C; i++) { const X1 = i === 0 ? X : i === C - 1 ? -X : i === 1 ? xr : x ? x[i - 2] : q.cx, Z1 = i < 2 || i === C - 1 || !x ? 0 : B.zs[j][i - 2]; P2.push(X1, y, -S); id[(t * C + i) * 2] = n++; if (Z1 === -S) id[(t * C + i) * 2 + 1] = id[(t * C + i) * 2]; else { P2.push(X1, y, Z1); id[(t * C + i) * 2 + 1] = n++; } } });
+      const nR = seq.length, P2 = new Float32Array(nR * C * 6), I = indicesFor(2 * (nR * C - 1)), id = new Int32Array(nR * C * 2); let n = 0;
+      seq.forEach(([j, y], t) => { const q = R[j === -1 ? 0 : j === -2 ? L - 1 : j], x = j < 0 ? null : B.xs[j], xr = j < 0 ? q.cx : q.cx + q.r[N - 1]; for (let i = 0; i < C; i++) { const X1 = i === 0 ? X : i === C - 1 ? -X : i === 1 ? xr : x ? x[i - 2] : q.cx, Z1 = i < 2 || i === C - 1 || !x ? 0 : B.zs[j][i - 2]; P2[3*n] = X1; P2[3*n+1] = y; P2[3*n+2] = -S; id[(t * C + i) * 2] = n++; if (Z1 === -S) id[(t * C + i) * 2 + 1] = id[(t * C + i) * 2]; else { P2[3*n] = X1; P2[3*n+1] = y; P2[3*n+2] = Z1; id[(t * C + i) * 2 + 1] = n++; } } });
       const v = (t, i, o) => id[(t * C + i) * 2 + o], T = (a, b, c) => { if (a !== b && b !== c && a !== c) I.push(a, b, c); };
       for (let t = 0; t < nR - 1; t++) { for (let i = 0; i < C - 1; i++) { const q = [[t, i], [t, i + 1], [t + 1, i + 1], [t + 1, i]]; for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) { const o = [q[a], q[b], q[c]].map(z => v(z[0], z[1], 0)), e = [q[a], q[b], q[c]].map(z => v(z[0], z[1], 1)); if (o[0] === e[0] && o[1] === e[1] && o[2] === e[2]) continue; T(o[0], o[1], o[2]); T(e[0], e[2], e[1]); } } T(v(t, 0, 0), v(t + 1, 0, 0), v(t + 1, 0, 1)); T(v(t, 0, 0), v(t + 1, 0, 1), v(t, 0, 1)); const c = C - 1; T(v(t, c, 0), v(t + 1, c, 1), v(t + 1, c, 0)); T(v(t, c, 0), v(t, c, 1), v(t + 1, c, 1)); }
       for (const t of [0, nR - 1]) for (let i = 0; i < C - 1; i++) { const a = v(t, i, 0), b = v(t, i + 1, 0), c = v(t, i + 1, 1), d = v(t, i, 1); if (t) { T(a, b, c); T(a, c, d); } else { T(a, c, b); T(a, d, c); } }
-      out.push({ name: 'back slab', dir: [0, 0, -1], positions: new Float32Array(P2), indices: new Uint32Array(I) });
+      send({ name: 'back slab', dir: [0, 0, -1], positions: P2.subarray(0, 3*n), indices: I.finish() });
     }
     return out;
   }
@@ -2743,7 +2767,7 @@ const LUC = (() => {
     return { bulb: b, clear, open, passes: wl ? f.back.fits : open >= b.d + 4 || (P.openT && P.kind !== 'hang' && 2 * f.r[(f.nB - 1) * f.N] - 2 * P.wall > b.d + 4), over };
   }
 
-  function stl(m, name) { const p = m.positions, K = []; { const I0 = m.indices, eq = (a, b) => p[a * 3] === p[b * 3] && p[a * 3 + 1] === p[b * 3 + 1] && p[a * 3 + 2] === p[b * 3 + 2]; for (let t = 0; t < I0.length; t += 3) if (!eq(I0[t], I0[t + 1]) && !eq(I0[t + 1], I0[t + 2]) && !eq(I0[t], I0[t + 2])) K.push(I0[t], I0[t + 1], I0[t + 2]); } const I = K, n = I.length / 3, B = new ArrayBuffer(84 + n * 50), D = new DataView(B), u = new Uint8Array(B); for (let i = 0; i < Math.min(79, name.length); i++) u[i] = name.charCodeAt(i) & 127; D.setUint32(80, n, true); let o = 84;
+  function stl(m, name) { const p = m.positions, K = new Uint32Array(m.indices.length); let used = 0; { const I0 = m.indices, eq = (a, b) => p[a * 3] === p[b * 3] && p[a * 3 + 1] === p[b * 3 + 1] && p[a * 3 + 2] === p[b * 3 + 2]; for (let t = 0; t < I0.length; t += 3) if (!eq(I0[t], I0[t + 1]) && !eq(I0[t + 1], I0[t + 2]) && !eq(I0[t], I0[t + 2])) { K[used++] = I0[t]; K[used++] = I0[t + 1]; K[used++] = I0[t + 2]; } } const I = K.subarray(0, used), n = I.length / 3, B = new ArrayBuffer(84 + n * 50), D = new DataView(B), u = new Uint8Array(B); for (let i = 0; i < Math.min(79, name.length); i++) u[i] = name.charCodeAt(i) & 127; D.setUint32(80, n, true); let o = 84;
     for (let t = 0; t < I.length; t += 3) { const v = [0, 1, 2].map(q => { const a = I[t + q] * 3; return [p[a], -p[a + 2], p[a + 1]]; }), a = v[1].map((x, i) => x - v[0][i]), b = v[2].map((x, i) => x - v[0][i]), q = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...q) || 1; for (const x of q) { D.setFloat32(o, x / l, true); o += 4; } for (const w of v) for (const x of w) { D.setFloat32(o, x, true); o += 4; } o += 2; } return u; }
 
   return { twisted, notches, lugs, TURN, plan, sectors, carve, skinOf: (P, F) => SKINF ? SKINF(P, F) : null, setBody: f => { BODYF = f; }, setSkin: f => { SKINF = f; }, fieldSetup, PL, HOLD, DEF, BULBS, CABLE, SECT, SKINS, OPEN, PICS, PN, SPOTS, build, shade, positive, molds, check, fit, stl, macro, noise, rng, curve, cl, mix, ss };
@@ -4348,7 +4372,7 @@ const readme = (f, c, n, bs) => { const w = P.kind === 'wall', B = f.back, b = L
 $('#export').addEventListener('click', async () => { const btn = $('#export'), msg = $('#exMsg'), say = (c, t) => { msg.innerHTML = ''; const d = document.createElement('div'); d.className = c; d.textContent = t; msg.append(d); }; btn.disabled = true; try { const w = P.kind === 'wall', files = {}, nm = P.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'lamp', tick = () => new Promise(r => setTimeout(r, 30));
     say('note', 'Building the print file…'); await tick(); const cell = { std: 1.3, fine: .95, ultra: .7 }[P.res] * Math.max(1, Math.sqrt(P.width * P.height) / 330), f = L.build(P, { cell, print: 1 }), m = L.positive(f), c = L.check(f, m); if (c.badPct > 0) throw { message: 'the finished mesh still caught in the mold, so nothing was saved. Move a slider a little and try again.' };
     const bs = onBody() ? L.stand(f, { print: 1 }) : null, bm = bs && L.standMesh(bs, 1); if (bs && (L.standCheck(bs, bm).badPct > 0 || L.standFit(f, bs).min < P.bGap * .5)) throw { message: 'the porcelain body did not pass its check, so nothing was saved. Move a body slider a little and try again.' };
-    files[nm + (bs ? '-shade' : '') + '-print.stl'] = L.stl(m, P.name); if (bs) files[nm + '-body-print.stl'] = L.stl(bm, P.name + ' body'); let parts = f.sec.length + (w ? 1 : 0); if ($('#x-mold').checked) { say('note', 'Building the mold parts…'); await tick(); const g = L.build({ ...P, partsMode: 'fixed', parts: f.seams.n, seamRot: f.seams.rot * 180 / Math.PI }, { cell: Math.max(1, cell), print: 1 }), mp = L.positive(g); L.molds(g, mp).forEach((q, i) => { files[`mold/${nm}-mold-${i + 1}-of-${parts}${q.name === 'back slab' ? '-back-slab' : ''}.stl`] = L.stl(q, q.name); }); if (bs) L.standMolds(bs, bm).forEach((q, i, a) => { files[`mold-body/${nm}-body-mold-${i + 1}-of-${a.length}${i === a.length - 1 ? '-cap' : ''}.stl`] = L.stl(q, q.name); }); }
+    files[nm + (bs ? '-shade' : '') + '-print.stl'] = L.stl(m, P.name); if (bs) files[nm + '-body-print.stl'] = L.stl(bm, P.name + ' body'); let parts = f.sec.length + (w ? 1 : 0); if ($('#x-mold').checked) { say('note', 'Building the mold parts…'); await tick(); L.molds(f, m, (q, i) => { files[`mold/${nm}-mold-${i + 1}-of-${parts}${q.name === 'back slab' ? '-back-slab' : ''}.stl`] = L.stl(q, q.name); }); if (bs) L.standMolds(bs, bm).forEach((q, i, a) => { files[`mold-body/${nm}-body-mold-${i + 1}-of-${a.length}${i === a.length - 1 ? '-cap' : ''}.stl`] = L.stl(q, q.name); }); }
     if (w) { files['wall-plate.dxf'] = fflate.strToU8(plateDXF(L, f)); files['fixing-drawing.svg'] = fflate.strToU8(fixSVG(L, f, { bg: '#ffffff' })); } files[nm + '-settings.json'] = fflate.strToU8(JSON.stringify({ lucerna: 1, params: P }, null, 1)); files['README.txt'] = fflate.strToU8(readme(f, c, parts, bs));
     if ($('#x-pic').checked) { say('note', 'Taking pictures…'); await tick(); const v0 = view; for (const v of ['lit', 'day', ...(bs ? ['apart'] : []), 'parts', ...(w ? ['back'] : [])]) { setView(v); camReset = true; draw(F, S, FIT); R.render(sc, cam); files[`pictures/${nm}-${{ lit: 'lit', day: 'daylight', parts: 'mold-lines', back: 'back', apart: 'apart' }[v]}.png`] = fflate.strToU8(atob(cv.toDataURL('image/png').split(',')[1]), true); } camReset = true; setView(v0); }
     say('note', 'Packing…'); await tick(); const z = fflate.zipSync(files, { level: 3 }); window.__zip = z; if (!dl) { say('warn', 'Downloads are not available in this view. Open the page in claude.ai or the Claude app to save the files.'); return; } await dl.save({ filename: nm + '.zip', data: new Blob([z], { type: 'application/zip' }) }); say('ok', `Saved ${nm}.zip, ${(z.length / 1e6).toFixed(1)} MB. Checked: no undercuts.`); } catch (e) { say('warn', e && e.code === 'declined' ? 'Download cancelled.' : 'Export stopped: ' + ((e && e.message) || e)); } finally { btn.disabled = false; } });
