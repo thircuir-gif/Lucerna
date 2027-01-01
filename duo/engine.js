@@ -1983,7 +1983,7 @@ const LUC = (() => {
     spiral: ['Spiral rope', c => { const x = fr(c.a + c.v * mix(.25, 1, c.ch)); return Math.sqrt(Math.max(0, 1 - (x * 2 - 1) ** 2)); }],
     scales: ['Scales', c => { let best = 0; for (let j = 0; j < 3; j++) { const row = Math.floor(c.v) + 1 - j, x = fr(c.a + (row & 1) * .5) - .5, y = c.v - row + 1.15, e = 1 - Math.hypot(x / .56, Math.max(0, .6 - y) / .62) ; if (e > 0 && y < 2) { best = Math.max(best, ss(0, mix(.5, .16, c.ch), e) * cl(1.05 - y * .52)); } } return best; }],
     koi: ['Fish scales', c => { let v = 0, rem = 1; const k = Math.floor(c.w * 2); for (let j = k + 2; j >= k - 2 && rem > .001; j--) { const x = fr(c.a + (j & 1) * .5) - .5, y = c.w - j * .5, t = Math.hypot(x, y) / .6; if (t >= 1) continue; const a = 1 - ss(.9, 1, t), own = .22 + .72 * Math.pow(t, 1.7) + .07 * c.ch * Math.cos(Math.atan2(x, -y) * 13) * ss(.25, .7, t) * (1 - ss(.8, .95, t)); v += rem * a * own; rem *= 1 - a; } return v; }],
-    petals: ['Petals', c => { let best = 0; for (let j = 0; j < 3; j++) { const row = Math.floor(c.v) + 1 - j, x = Math.abs(fr(c.a + (row & 1) * .5) - .5), y = c.v - row + 1, w = .55 * Math.sqrt(cl(1 - Math.pow(cl(y / 2), mix(2.6, 1.5, c.ch)))), e = 1 - x / (w + 1e-4); if (y >= 0 && y < 2 && e > 0) best = Math.max(best, ss(0, .4, e) * (.35 + .32 * y) * ss(0, .2, y) - .1 * (1 - ss(0, .12, x)) ); } return Math.max(0, best); }],
+    petals: ['Petals', c => { let best = 0; for (let j = 0; j < 3; j++) { const row = Math.floor(c.v) + 1 - j, x = Math.abs(fr(c.a + (row & 1) * .5) - .5), y = c.v - row + 1, w = .55 * Math.sqrt(cl(1 - Math.pow(cl(y / 2), mix(2.6, 1.5, c.ch)))), e = 1 - x / (w + 1e-4); if (y >= 0 && y < 2 && e > 0) best = Math.max(best, ss(0, .4, e) * (.35 + .32 * y) * ss(0, .2, y) * ss(2, 1.92, y) - .1 * (1 - ss(0, .12, x)) ); } return Math.max(0, best); }],
     weave: ['Woven', c => { const x = c.a, y = c.v, h = Math.sin(x * Math.PI) * (Math.floor(y) & 1 ? -1 : 1), bx = Math.abs(fr(y) - .5) * 2; return (.5 + .5 * h) * Math.pow(1 - bx * bx, mix(.4, 1, c.ch)); }],
     diamonds: ['Diamonds', c => { const p = fr(c.a + c.v * .5) - .5, q = fr(c.a - c.v * .5) - .5, m = Math.max(Math.abs(p), Math.abs(q)) * 2; return c.ch < .5 ? 1 - m : m; }],
     hammered: ['Hammered', c => { const [d] = cellular(c.a, c.v, c.n, mix(.5, 1, c.ch), c.s); return cl(d * d * 1.5); }],
@@ -2170,7 +2170,10 @@ const LUC = (() => {
   // ---------- build ----------
   // rows run from the bottom to the top. zone: -1 below the shade (cut away), 0 shade, 1 above it (cut away)
   function build(P0, q = {}) {
-    const P = { ...DEF, ...P0 }, F = fieldSetup(P), { M } = F, wall = M.wall, H = P.height, cell = q.cell || 2, k = 1 / (1 - P.shrink / 100);
+    const P = { ...DEF, ...P0 }, F = fieldSetup(P), { M } = F, wall = M.wall, H = P.height, k = 1 / (1 - P.shrink / 100);
+    const carved = P.pic === 'mist' || P.t1 === 'petals' || P.t2 === 'petals';
+    const request = q.cell || 2;
+    const cell = carved && request <= 1.4 ? request * (P.pic === 'mist' ? .8 : .9) : request;
     // silhouette sampled by its own length, so round tops and deep steps get as many points as straight sides
     const NS = 3000, hs = new Float64Array(NS + 1), sl = new Float64Array(NS + 1); let pr = 0;
     const hOf = t => { const e = M.closeT, b = M.closeB; if (e && b) return .5 - .5 * Math.cos(t * Math.PI); if (e) return Math.sin(t * HP); if (b) return 1 - Math.cos(t * HP); return t; }; // closer samples at closed ends
@@ -2192,6 +2195,23 @@ const LUC = (() => {
         for (const s of sp) { let d = th - s.t; d -= TAU * Math.round(d / TAU); const x = d * Math.max(b, 12), y = (h - s.h) * H / Math.max(.3, up), D = Math.hypot(x, y) / (s.size / 2); if (s.type === 'hole') hl = Math.min(hl, (D - 1) * s.size / 2); else if (D < 1) { if (s.type === 'smooth') { const c = ss(.6, 1, D); e *= c; if (c < .5) hl = 9; } else e += s.S[3](D, s.mm, s.size, Math.atan2(y, x)) * ss(.05, .3, up); } }
         if (hl < 9) { const edge = Math.min(h * H, (1 - h) * H); if (edge < 9 || (wall && Math.min(th + HP, HP - th) * b < 9)) hl = Math.max(hl, 9 - Math.min(edge, wall ? Math.min(th + HP, HP - th) * b : 99)); }
         hole[o] = hl; e = Math.max(e, -b * .6); rlf[o] = e; r[o] = Math.max(.0001, b + e);
+      }
+    }
+    // Smooth the relief field alone, before computing the parting lines.
+    // Half a cell of filtering at a crest keeps oblique cuts and the moon
+    // continuous. Leave the silhouette, openings and joint geometry alone.
+    if (carved && request <= 1.4) {
+      const filtered = blur(rlf.slice(), N, nB, 1, 1, wall);
+      for (let j = 1; j + 1 < nB; j++) {
+        const y = rowsB[j].h * H;
+        const weight = .52 * ss(3, 9, Math.min(y, H-y));
+        for (let i = 0; i < N; i++) {
+          const o = j*N + i;
+          if (hole[o] < 2 || (wall && (i === 0 || i === N-1))) continue;
+          const d = (filtered[o] - rlf[o]) * weight;
+          r[o] = Math.max(.0001, r[o] + d);
+          rlf[o] += d;
+        }
       }
     }
     // choose the mold, then soften what would still catch
